@@ -179,7 +179,12 @@ async fn summarize_job(
     app: &tauri::AppHandle,
 ) -> Result<()> {
     let cfg = crate::settings::get(pool).await?;
-    if cfg.groq_key.is_empty() {
+    let llm_cfg = crate::llm_config(&cfg);
+
+    // Groq requires a key; Ollama doesn't
+    if cfg.llm_provider != "ollama"
+        && llm_cfg.token.as_deref().map(|t| t.is_empty()).unwrap_or(true)
+    {
         return Err(anyhow!("Groq API key not configured"));
     }
 
@@ -214,11 +219,12 @@ async fn summarize_job(
 
     let client = reqwest::Client::new();
     let raw = tokio::time::timeout(
-        std::time::Duration::from_secs(60),
+        std::time::Duration::from_secs(llm_cfg.timeout_post),
         llm::chat(
             &client,
-            &cfg.groq_key,
-            "llama-3.3-70b-versatile",
+            &llm_cfg.endpoint,
+            llm_cfg.token.as_deref(),
+            &llm_cfg.model_post,
             messages,
             1000,
         ),

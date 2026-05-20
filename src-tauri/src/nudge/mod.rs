@@ -20,7 +20,10 @@ pub struct NudgeSettings {
     pub ai_suggestions: bool,
     pub interval_secs: u64,
     pub threshold: f32,
-    pub groq_key: String,
+    pub llm_endpoint: String,
+    pub llm_token: Option<String>,
+    pub llm_model_live: String,
+    pub llm_timeout_secs: u64,
 }
 
 #[derive(Debug, Serialize, Clone)]
@@ -70,6 +73,11 @@ async fn run_loop(
     let mut recent: VecDeque<(String, String)> = VecDeque::new();
     let mut card_counter: u32 = 0;
 
+    // Whether AI suggestions can be attempted: endpoint must be set; Groq needs a non-empty token.
+    let can_llm = settings.ai_suggestions
+        && !settings.llm_endpoint.is_empty()
+        && settings.llm_token.as_deref().map(|t| !t.is_empty()).unwrap_or(true);
+
     loop {
         // Interruptible sleep: 100 ms ticks
         for _ in 0..(settings.interval_secs * 10) {
@@ -114,22 +122,29 @@ async fn run_loop(
         };
 
         // AI suggestion (optional, with timeout)
-        let suggestion = if settings.ai_suggestions && !settings.groq_key.is_empty() {
+        let suggestion = if can_llm {
             let rolling_ctx = rolling_context(&pool, &meeting_id).await.unwrap_or_default();
             let msgs = build_messages(&rolling_ctx, &result.breadcrumb, &result.snippet);
             match tokio::time::timeout(
-                Duration::from_secs(12),
-                llm::chat(&client, &settings.groq_key, llm::MODEL_LIVE, msgs, 120),
+                Duration::from_secs(settings.llm_timeout_secs),
+                llm::chat(
+                    &client,
+                    &settings.llm_endpoint,
+                    settings.llm_token.as_deref(),
+                    &settings.llm_model_live,
+                    msgs,
+                    120,
+                ),
             )
             .await
             {
                 Ok(Ok(text)) => Some(text),
                 Ok(Err(e)) => {
-                    eprintln!("[nudge] groq error: {e}");
+                    eprintln!("[nudge] llm error: {e}");
                     None
                 }
                 Err(_) => {
-                    eprintln!("[nudge] groq timeout");
+                    eprintln!("[nudge] llm timeout");
                     None
                 }
             }

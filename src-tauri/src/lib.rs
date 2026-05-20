@@ -51,6 +51,32 @@ pub struct AppState {
     pub auto_detect: tokio::sync::Mutex<Option<audio::autodetect::AutoDetectHandle>>,
 }
 
+// ── LLM provider helper ──────────────────────────────────────────────────────
+
+pub fn llm_config(cfg: &settings::Settings) -> llm::LlmConfig {
+    match cfg.llm_provider.as_str() {
+        "ollama" => llm::LlmConfig {
+            endpoint: format!(
+                "{}/v1/chat/completions",
+                cfg.ollama_base_url.trim_end_matches('/')
+            ),
+            token: None,
+            model_live: cfg.ollama_model_live.clone(),
+            model_post: cfg.ollama_model_post.clone(),
+            timeout_live: 30,
+            timeout_post: 120,
+        },
+        _ => llm::LlmConfig {
+            endpoint: "https://api.groq.com/openai/v1/chat/completions".to_string(),
+            token: Some(cfg.groq_key.clone()),
+            model_live: "llama-3.1-8b-instant".to_string(),
+            model_post: "llama-3.3-70b-versatile".to_string(),
+            timeout_live: 12,
+            timeout_post: 60,
+        },
+    }
+}
+
 // ── Settings commands ────────────────────────────────────────────────────────
 
 #[tauri::command]
@@ -72,6 +98,16 @@ async fn settings_set(
 #[tauri::command]
 async fn groq_test_connection(key: String) -> Result<bool, String> {
     settings::test_groq(&key).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn ollama_test_connection(base_url: String) -> Result<bool, String> {
+    settings::test_ollama(&base_url).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn ollama_list_models(base_url: String) -> Result<Vec<String>, String> {
+    settings::list_ollama_models(&base_url).await.map_err(|e| e.to_string())
 }
 
 // ── KB commands ──────────────────────────────────────────────────────────────
@@ -238,13 +274,14 @@ async fn chat_query(
         serde_json::json!({"role": "user",   "content": user_msg}),
     ];
 
+    let llm_cfg = llm_config(&cfg);
     let client = reqwest::Client::new();
     let answer = tokio::time::timeout(
-        std::time::Duration::from_secs(30),
-        llm::chat(&client, &cfg.groq_key, llm::MODEL_LIVE, messages, 600),
+        std::time::Duration::from_secs(llm_cfg.timeout_live),
+        llm::chat(&client, &llm_cfg.endpoint, llm_cfg.token.as_deref(), &llm_cfg.model_live, messages, 600),
     )
     .await
-    .map_err(|_| "Chat timed out after 30 s".to_string())?
+    .map_err(|_| format!("Chat timed out after {} s", llm_cfg.timeout_live))?
     .map_err(|e| e.to_string())?;
 
     Ok(meeting::ChatResponse { answer, sources })
@@ -329,12 +366,16 @@ async fn meeting_start(
         .await
         .map_err(|e| e.to_string())?;
 
+    let llm_cfg = llm_config(&cfg);
     let nudge_cfg = nudge::NudgeSettings {
         enabled: cfg.nudge_enabled,
         ai_suggestions: cfg.ai_suggestions_enabled,
         interval_secs: cfg.nudge_interval_secs as u64,
         threshold: cfg.nudge_threshold,
-        groq_key: cfg.groq_key.clone(),
+        llm_endpoint: llm_cfg.endpoint,
+        llm_token: llm_cfg.token,
+        llm_model_live: llm_cfg.model_live,
+        llm_timeout_secs: llm_cfg.timeout_live,
     };
 
     let session = meeting::start_session(
@@ -619,6 +660,8 @@ pub fn run() {
             settings_get,
             settings_set,
             groq_test_connection,
+            ollama_test_connection,
+            ollama_list_models,
             kb_index_start,
             kb_reindex_all,
             kb_search,

@@ -19,6 +19,8 @@ export default function Settings() {
   const { settings, loaded, load, set } = useSettingsStore();
   const [activeSection, setActiveSection] = useState<Section>("connection");
   const [groqStatus, setGroqStatus] = useState<"idle" | "testing" | "ok" | "error">("idle");
+  const [ollamaStatus, setOllamaStatus] = useState<"idle" | "testing" | "ok" | "error">("idle");
+  const [ollamaModels, setOllamaModels] = useState<string[]>([]);
   const [syncLabel, setSyncLabel] = useState("Synced · just now");
   const [kbIndexing, setKbIndexing] = useState(false);
   const [kbProgress, setKbProgress] = useState<{ current: number; total: number; file: string } | null>(null);
@@ -67,6 +69,20 @@ export default function Settings() {
     }
   };
 
+  const handleOllamaTest = async () => {
+    setOllamaStatus("testing");
+    try {
+      const ok = await ipc.ollamaTestConnection(settings.ollama_base_url);
+      setOllamaStatus(ok ? "ok" : "error");
+      if (ok) {
+        const models = await ipc.ollamaListModels(settings.ollama_base_url);
+        setOllamaModels(models);
+      }
+    } catch {
+      setOllamaStatus("error");
+    }
+  };
+
   const handleKbChoose = async () => {
     const path = await openDialog({ directory: true, multiple: false });
     if (typeof path === "string") {
@@ -93,7 +109,11 @@ export default function Settings() {
 
   return (
     <div className="flex h-screen overflow-hidden bg-[var(--paper)]">
-      <Sidebar groqOk={groqStatus === "ok" ? true : groqStatus === "error" ? false : null} />
+      <Sidebar groqOk={
+        settings.llm_provider === "ollama"
+          ? (ollamaStatus === "ok" ? true : ollamaStatus === "error" ? false : null)
+          : (groqStatus === "ok" ? true : groqStatus === "error" ? false : null)
+      } />
 
       <div className="flex flex-col flex-1 overflow-hidden">
         {/* Header */}
@@ -158,54 +178,169 @@ export default function Settings() {
           <main className="flex-1 overflow-y-auto px-8 py-8 max-w-2xl">
             {/* Connection */}
             {activeSection === "connection" && (
-              <Section title="Connection" blurb="MeetAI uses Groq for all language model calls. Your key never leaves this machine except to call api.groq.com.">
-                <Field label="Groq API key" help="Paste a key from console.groq.com/keys — the free tier is enough.">
-                  <div className="flex flex-col gap-2">
-                    <div className="flex gap-2">
-                      <input
-                        type="password"
-                        className="input flex-1"
-                        value={settings.groq_key}
-                        placeholder="gsk_…"
-                        onChange={(e) => {
-                          set("groq_key", e.target.value);
-                          persist("groq_key", e.target.value);
-                        }}
-                        style={{ fontFamily: "var(--font-mono)" }}
-                      />
-                      <button
-                        className="btn"
-                        onClick={handleGroqTest}
-                        disabled={groqStatus === "testing"}
-                      >
-                        {groqStatus === "testing" ? "Testing…" : "Test"}
-                      </button>
-                    </div>
-                    {groqStatus === "ok" && (
-                      <StatusBadge ok>Connected · reachable</StatusBadge>
-                    )}
-                    {groqStatus === "error" && (
-                      <StatusBadge ok={false}>Connection failed</StatusBadge>
-                    )}
-                  </div>
+              <Section
+                title="Connection"
+                blurb="Choose your LLM backend. Groq is cloud-based and free. Ollama runs models locally — start it with `ollama serve` before a meeting."
+              >
+                <Field label="Provider" help="Switch between Groq (cloud) and Ollama (local). Your choice persists across restarts.">
+                  <select
+                    className="select"
+                    value={settings.llm_provider}
+                    onChange={(e) => {
+                      set("llm_provider", e.target.value);
+                      persist("llm_provider", e.target.value);
+                    }}
+                  >
+                    <option value="groq">Groq (cloud · free tier)</option>
+                    <option value="ollama">Ollama (local)</option>
+                  </select>
                 </Field>
 
-                <Field label="Models" help="Roles are fixed: an instant model for live nudges, a versatile model for summaries.">
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex items-center gap-3">
-                      <span className="badge info">Live</span>
-                      <span className="text-sm" style={{ color: "var(--muted)", fontFamily: "var(--font-mono)" }}>
-                        llama-3.1-8b-instant
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="badge info">Post-meeting</span>
-                      <span className="text-sm" style={{ color: "var(--muted)", fontFamily: "var(--font-mono)" }}>
-                        llama-3.3-70b-versatile
-                      </span>
-                    </div>
-                  </div>
-                </Field>
+                {/* Groq sub-section */}
+                {settings.llm_provider !== "ollama" && (
+                  <>
+                    <Field label="Groq API key" help="Paste a key from console.groq.com/keys — the free tier is enough.">
+                      <div className="flex flex-col gap-2">
+                        <div className="flex gap-2">
+                          <input
+                            type="password"
+                            className="input flex-1"
+                            value={settings.groq_key}
+                            placeholder="gsk_…"
+                            onChange={(e) => {
+                              set("groq_key", e.target.value);
+                              persist("groq_key", e.target.value);
+                            }}
+                            style={{ fontFamily: "var(--font-mono)" }}
+                          />
+                          <button
+                            className="btn"
+                            onClick={handleGroqTest}
+                            disabled={groqStatus === "testing"}
+                          >
+                            {groqStatus === "testing" ? "Testing…" : "Test"}
+                          </button>
+                        </div>
+                        {groqStatus === "ok" && (
+                          <StatusBadge ok>Connected · reachable</StatusBadge>
+                        )}
+                        {groqStatus === "error" && (
+                          <StatusBadge ok={false}>Connection failed</StatusBadge>
+                        )}
+                      </div>
+                    </Field>
+
+                    <Field label="Models" help="Fixed for Groq: instant model for live nudges, versatile for summaries.">
+                      <div className="flex flex-col gap-1.5">
+                        <div className="flex items-center gap-3">
+                          <span className="badge info">Live</span>
+                          <span className="text-sm" style={{ color: "var(--muted)", fontFamily: "var(--font-mono)" }}>
+                            llama-3.1-8b-instant
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className="badge info">Post-meeting</span>
+                          <span className="text-sm" style={{ color: "var(--muted)", fontFamily: "var(--font-mono)" }}>
+                            llama-3.3-70b-versatile
+                          </span>
+                        </div>
+                      </div>
+                    </Field>
+                  </>
+                )}
+
+                {/* Ollama sub-section */}
+                {settings.llm_provider === "ollama" && (
+                  <>
+                    <Field label="Ollama base URL" help="Default port is 11434. Run `ollama serve` before starting a meeting.">
+                      <div className="flex flex-col gap-2">
+                        <div className="flex gap-2">
+                          <input
+                            className="input flex-1"
+                            value={settings.ollama_base_url}
+                            placeholder="http://localhost:11434"
+                            onChange={(e) => {
+                              set("ollama_base_url", e.target.value);
+                              persist("ollama_base_url", e.target.value);
+                              setOllamaModels([]);
+                              setOllamaStatus("idle");
+                            }}
+                            style={{ fontFamily: "var(--font-mono)" }}
+                          />
+                          <button
+                            className="btn"
+                            onClick={handleOllamaTest}
+                            disabled={ollamaStatus === "testing"}
+                          >
+                            {ollamaStatus === "testing" ? "Testing…" : "Test"}
+                          </button>
+                        </div>
+                        {ollamaStatus === "ok" && (
+                          <StatusBadge ok>Ollama running · {ollamaModels.length} model{ollamaModels.length !== 1 ? "s" : ""} found</StatusBadge>
+                        )}
+                        {ollamaStatus === "error" && (
+                          <StatusBadge ok={false}>Not reachable — is `ollama serve` running?</StatusBadge>
+                        )}
+                      </div>
+                    </Field>
+
+                    <Field label="Live model" help="Used for real-time nudge suggestions during meetings.">
+                      {ollamaModels.length > 0 ? (
+                        <select
+                          className="select"
+                          value={settings.ollama_model_live}
+                          onChange={(e) => {
+                            set("ollama_model_live", e.target.value);
+                            persist("ollama_model_live", e.target.value);
+                          }}
+                        >
+                          {ollamaModels.map((m) => (
+                            <option key={m} value={m}>{m}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          className="input w-full"
+                          value={settings.ollama_model_live}
+                          placeholder="llama3.1:8b"
+                          onChange={(e) => {
+                            set("ollama_model_live", e.target.value);
+                            persist("ollama_model_live", e.target.value);
+                          }}
+                          style={{ fontFamily: "var(--font-mono)" }}
+                        />
+                      )}
+                    </Field>
+
+                    <Field label="Post-meeting model" help="Used for summarization after each meeting. Larger = better quality.">
+                      {ollamaModels.length > 0 ? (
+                        <select
+                          className="select"
+                          value={settings.ollama_model_post}
+                          onChange={(e) => {
+                            set("ollama_model_post", e.target.value);
+                            persist("ollama_model_post", e.target.value);
+                          }}
+                        >
+                          {ollamaModels.map((m) => (
+                            <option key={m} value={m}>{m}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          className="input w-full"
+                          value={settings.ollama_model_post}
+                          placeholder="llama3.3:70b"
+                          onChange={(e) => {
+                            set("ollama_model_post", e.target.value);
+                            persist("ollama_model_post", e.target.value);
+                          }}
+                          style={{ fontFamily: "var(--font-mono)" }}
+                        />
+                      )}
+                    </Field>
+                  </>
+                )}
               </Section>
             )}
 
@@ -603,6 +738,7 @@ function AboutSection() {
   const [logPath, setLogPath] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
   const [openError, setOpenError] = useState("");
+  const { settings } = useSettingsStore();
 
   useEffect(() => {
     ipc.logFilePath().then(setLogPath).catch(() => null);
@@ -621,9 +757,14 @@ function AboutSection() {
     }
   };
 
+  const llmProviderLabel =
+    settings?.llm_provider === "ollama"
+      ? `Ollama · ${settings.ollama_model_live} (live) · ${settings.ollama_model_post} (post)`
+      : "Groq · llama-3.1-8b-instant (live) · llama-3.3-70b-versatile (post)";
+
   const rows: [string, string][] = [
     ["Version", "0.1.0"],
-    ["LLM provider", "Groq (llama-3.1-8b-instant · llama-3.3-70b-versatile)"],
+    ["LLM provider", llmProviderLabel],
     ["Embeddings", "fastembed bge-small-en-v1.5 · local CPU"],
     ["Transcription", "whisper-rs 0.16 · local CPU"],
     ["Platform", "Tauri v2 · React 19"],

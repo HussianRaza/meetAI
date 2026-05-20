@@ -17,6 +17,11 @@ pub struct Settings {
     pub webhook_url: String,
     pub parakeet_enabled: bool,
     pub mcp_enabled: bool,
+    // LLM provider
+    pub llm_provider: String,       // "groq" | "ollama"
+    pub ollama_base_url: String,
+    pub ollama_model_live: String,
+    pub ollama_model_post: String,
 }
 
 impl Default for Settings {
@@ -35,6 +40,10 @@ impl Default for Settings {
             webhook_url: String::new(),
             parakeet_enabled: false,
             mcp_enabled: false,
+            llm_provider: "groq".into(),
+            ollama_base_url: "http://localhost:11434".into(),
+            ollama_model_live: "llama3.1:8b".into(),
+            ollama_model_post: "llama3.3:70b".into(),
         }
     }
 }
@@ -62,6 +71,10 @@ pub async fn get(pool: &SqlitePool) -> Result<Settings> {
             "webhook_url" => s.webhook_url = value,
             "parakeet_enabled" => s.parakeet_enabled = value == "true",
             "mcp_enabled" => s.mcp_enabled = value == "true",
+            "llm_provider" => s.llm_provider = value,
+            "ollama_base_url" => s.ollama_base_url = value,
+            "ollama_model_live" => s.ollama_model_live = value,
+            "ollama_model_post" => s.ollama_model_post = value,
             _ => {}
         }
     }
@@ -91,4 +104,36 @@ pub async fn test_groq(key: &str) -> Result<bool> {
         .send()
         .await?;
     Ok(resp.status().is_success())
+}
+
+/// Ping Ollama's /api/tags — returns true if Ollama is running at base_url.
+pub async fn test_ollama(base_url: &str) -> Result<bool> {
+    let url = format!("{}/api/tags", base_url.trim_end_matches('/'));
+    let client = reqwest::Client::new();
+    let resp = client
+        .get(&url)
+        .timeout(std::time::Duration::from_secs(5))
+        .send()
+        .await?;
+    Ok(resp.status().is_success())
+}
+
+/// List models available in a running Ollama instance.
+pub async fn list_ollama_models(base_url: &str) -> Result<Vec<String>> {
+    let url = format!("{}/api/tags", base_url.trim_end_matches('/'));
+    let client = reqwest::Client::new();
+    let resp = client
+        .get(&url)
+        .timeout(std::time::Duration::from_secs(5))
+        .send()
+        .await?;
+
+    let json: serde_json::Value = resp.json().await?;
+    let names = json["models"]
+        .as_array()
+        .unwrap_or(&vec![])
+        .iter()
+        .filter_map(|m| m["name"].as_str().map(str::to_string))
+        .collect();
+    Ok(names)
 }

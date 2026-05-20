@@ -14,6 +14,10 @@ export interface Settings {
   webhook_url: string;
   parakeet_enabled: boolean;
   mcp_enabled: boolean;
+  llm_provider: string;        // "groq" | "ollama"
+  ollama_base_url: string;
+  ollama_model_live: string;
+  ollama_model_post: string;
 }
 
 export interface KbSearchResult {
@@ -51,6 +55,10 @@ export const ipc = {
     invoke("settings_set", { key, value }),
   groqTestConnection: (key: string): Promise<boolean> =>
     invoke("groq_test_connection", { key }),
+  ollamaTestConnection: (baseUrl: string): Promise<boolean> =>
+    invoke("ollama_test_connection", { baseUrl }),
+  ollamaListModels: (baseUrl: string): Promise<string[]> =>
+    invoke("ollama_list_models", { baseUrl }),
 
   // KB
   kbIndexStart: (folder: string): Promise<void> =>
