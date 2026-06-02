@@ -13,6 +13,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..900;1,9..144,400..700&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..500&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <!-- the actual MeetAI app fonts, for the embedded live-session demo -->
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Mono:wght@400;500&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
 
   <style>
     :root {
@@ -150,6 +152,55 @@
     .dark-bg { position: absolute; inset: -60px; z-index:-1; background:
       radial-gradient(90% 70% at 80% 0%, rgba(180,69,30,0.25), transparent 60%),
       linear-gradient(165deg, #211d14 0%, #14110b 100%); }
+
+    /* ── embedded live-session demo — faithful to the real MeetAI app UI ── */
+    .app-win { --p:#f5f2ec; --p2:#efeae0; --aink:#0d0d0f; --aink2:#2a2a2e; --aink3:#5a5a60; --aink4:#8a8a92;
+      --arule:#d8d2c4; --aamber:#e8a445; --agreen:#2d7a5a; --ablue:#2a5fac; --as2:#b06c1f; --ared:#c83c3c;
+      width: 1080px; max-width: 100%; margin: 10px auto 0; background: var(--p); color: var(--aink);
+      border-radius: 12px; overflow: hidden; text-align: left;
+      box-shadow: 0 48px 92px -34px rgba(0,0,0,0.78), 0 0 0 1px rgba(0,0,0,0.08);
+      font-family: 'Geist', system-ui, sans-serif; }
+    .app-win .live-bar { display: flex; align-items: center; gap: 11px; padding: 10px 18px; border-bottom: 1px solid var(--arule); background: var(--p); }
+    .app-win .b-rec { display: inline-flex; align-items: center; gap: 6px; font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .14em; color: var(--aink2); border: 1px solid var(--arule); border-radius: 999px; padding: 3px 9px; }
+    .app-win .b-rec i { width: 7px; height: 7px; border-radius: 50%; background: var(--ared); animation: pulseR 1.5s infinite; }
+    @keyframes pulseR { 0%{box-shadow:0 0 0 0 rgba(200,60,60,.5)} 70%{box-shadow:0 0 0 6px rgba(200,60,60,0)} 100%{box-shadow:0 0 0 0 rgba(200,60,60,0)} }
+    .app-win .live-title { font-family: 'Instrument Serif', Georgia, serif; font-size: 21px; line-height: 1; color: var(--aink); }
+    .app-win .b-pill { font-family: 'DM Mono', monospace; font-size: 9.5px; letter-spacing: .06em; color: var(--aink3); border: 1px solid var(--arule); border-radius: 999px; padding: 3px 8px; }
+    .app-win .timer { font-family: 'DM Mono', monospace; font-size: 12px; letter-spacing: .08em; color: var(--aink2); }
+    .app-win .grow { flex: 1; }
+    .app-win .meter { display: flex; gap: 2px; align-items: flex-end; height: 15px; }
+    .app-win .meter span { width: 3px; background: var(--aink); border-radius: 1px; transform-origin: bottom; animation: vu .8s ease-in-out infinite; }
+    .app-win .meter span:nth-child(2){animation-delay:.12s} .app-win .meter span:nth-child(3){animation-delay:.05s}
+    .app-win .meter span:nth-child(4){animation-delay:.2s} .app-win .meter span:nth-child(5){animation-delay:.09s}
+    @keyframes vu { 0%,100%{transform:scaleY(.35)} 50%{transform:scaleY(1)} }
+    .app-win .meta { font-family: 'DM Mono', monospace; font-size: 9px; color: var(--aink4); letter-spacing: .03em; }
+    .app-win .b-btn { font-family: 'Geist', sans-serif; font-size: 11px; border: 1px solid var(--arule); background: #fff; color: var(--aink2); border-radius: 6px; padding: 4px 11px; }
+    .app-win .b-btn.stop { border-color: #dab3aa; color: #a4392a; background: #f7e9e5; }
+    .app-win .live-grid { display: grid; grid-template-columns: 1fr 348px; min-height: 0; }
+    .app-win .tpane { padding: 15px 26px; border-right: 1px solid var(--arule); height: 330px; overflow: hidden; }
+    .app-win .eyebrow { display: flex; align-items: center; gap: 10px; font-family: 'DM Mono', monospace; font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--aink3); margin-bottom: 12px; }
+    .app-win .eyebrow .ln { flex: 1; height: 1px; background: var(--arule); }
+    .app-win .turn { display: flex; gap: 16px; padding: 7px 0; opacity: 0; transform: translateY(8px); animation: tin .45s cubic-bezier(.2,.7,.2,1) forwards; }
+    @keyframes tin { to { opacity: 1; transform: none; } }
+    .app-win .who { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; width: 70px; flex-shrink: 0; color: var(--aink3); padding-top: 4px; }
+    .app-win .who.you { color: var(--ablue); } .app-win .who.s1 { color: var(--agreen); } .app-win .who.s2 { color: var(--as2); }
+    .app-win .ttext { font-family: 'Instrument Serif', Georgia, serif; font-size: 16.5px; line-height: 1.5; color: var(--aink); }
+    .app-win .stamp { font-family: 'DM Mono', monospace; font-size: 9px; color: var(--aink4); margin-left: 7px; letter-spacing: .03em; }
+    .app-win .cursor { display: inline-block; width: 6px; height: 15px; background: var(--aink); margin-left: 3px; transform: translateY(2px); animation: blink 1.1s infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    .app-win .npane { background: var(--p2); padding: 15px 16px; height: 330px; overflow: hidden; }
+    .app-win .nudge { background: var(--p); border: 1px solid var(--arule); border-radius: 10px; padding: 12px 13px; margin-bottom: 11px; }
+    .app-win .nudge.primary { border-color: var(--aink); box-shadow: 0 6px 14px -10px rgba(0,0,0,.35); opacity: 0; transform: translateY(12px); animation: tin .5s cubic-bezier(.2,.7,.2,1) forwards; }
+    .app-win .nudge.secondary { opacity: .66; } .app-win .nudge.tertiary { opacity: .4; }
+    .app-win .n-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+    .app-win .n-src { font-family: 'DM Mono', monospace; font-size: 9.5px; letter-spacing: .03em; color: var(--aink3); max-width: 215px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .app-win .n-src b { color: var(--aink); font-weight: 500; }
+    .app-win .n-badge { font-family: 'DM Mono', monospace; font-size: 9px; padding: 2px 6px; border-radius: 999px; border: 1px solid var(--arule); color: var(--aink3); flex-shrink: 0; }
+    .app-win .n-badge.ok { color: var(--agreen); border-color: #bcd8c9; background: #eaf3ee; }
+    .app-win .n-snip { font-family: 'Instrument Serif', Georgia, serif; font-size: 13.5px; line-height: 1.45; color: var(--aink); margin: 0 0 8px; }
+    .app-win .n-suggest { border-top: 1px dashed var(--arule); padding-top: 8px; margin-top: 8px; display: flex; gap: 8px; align-items: flex-start; }
+    .app-win .n-ai { font-family: 'DM Mono', monospace; font-size: 8.5px; color: var(--aamber); letter-spacing: .12em; text-transform: uppercase; padding-top: 2px; flex-shrink: 0; }
+    .app-win .n-sg { font-family: 'Geist', sans-serif; font-size: 11.5px; line-height: 1.4; color: var(--aink2); }
 
     /* title slide */
     .title-wrap { position: relative; z-index: 1; }
@@ -449,20 +500,37 @@ erDiagram
       </div>
     </section>
 
-    <!-- 12 · DEMO -->
-    <section class="dark" data-background-gradient="radial-gradient(70% 90% at 82% 8%, #3a2414 0%, #211d14 38%, #130f09 100%)">
+    <!-- 12 · DEMO (live, self-playing mock of the app) -->
+    <section class="dark demo" id="slide-demo" data-background-gradient="radial-gradient(78% 96% at 82% 4%, #3a2414 0%, #201b13 42%, #100d07 100%)">
       <div class="folio" style="color:#9a8f76;">MeetAI · 12</div>
-      <div class="stagger">
-        <div class="kicker">Live demo</div>
-        <h2>Let's see it run</h2>
-        <ol style="font-size:0.84rem; line-height:1.7; padding-left:1.1em;">
-          <li>Library → existing meetings</li>
-          <li>Start a meeting → live transcript (You vs Speaker) + a nudge card</li>
-          <li>Floating overlay (Ctrl + Shift + O)</li>
-          <li>Stop → job badges go running → done</li>
-          <li>Summary, action items, export to markdown</li>
-          <li>Chat → a cited answer across meetings</li>
-        </ol>
+      <div class="kicker">Live demo</div>
+      <h2 style="font-size:2rem; margin-bottom:0.1em;">Inside a live session</h2>
+      <p style="font-size:0.62rem; font-family:var(--mono); letter-spacing:.08em; color:#a99c83; margin:0 0 4px;">mic + system audio → live transcript → KB nudge · all on-device</p>
+
+      <div class="app-win">
+        <div class="live-bar">
+          <span class="b-rec"><i></i>REC</span>
+          <span class="live-title">Acme · pricing review</span>
+          <span class="b-pill">Zoom</span>
+          <span class="timer" id="demoTimer">14:00</span>
+          <span class="grow"></span>
+          <div class="meter" title="mic"><span style="height:30%"></span><span style="height:65%"></span><span style="height:48%"></span><span style="height:80%"></span><span style="height:35%"></span></div>
+          <span class="meta">mic · –12 dB</span>
+          <div class="meter" style="opacity:.65" title="system"><span style="height:55%"></span><span style="height:42%"></span><span style="height:70%"></span><span style="height:30%"></span><span style="height:60%"></span></div>
+          <span class="meta">system · –9 dB</span>
+          <button class="b-btn">Pause</button>
+          <button class="b-btn stop">Stop</button>
+        </div>
+        <div class="live-grid">
+          <div class="tpane">
+            <div class="eyebrow"><span>Transcript · live</span><span class="ln"></span><span>5.2s lag</span></div>
+            <div id="demoLines"></div>
+          </div>
+          <aside class="npane">
+            <div class="eyebrow"><span>Nudges · from your notes</span><span class="ln"></span></div>
+            <div id="demoNudge"></div>
+          </aside>
+        </div>
       </div>
     </section>
 
@@ -537,6 +605,75 @@ erDiagram
   }
 
   deck.initialize().then(renderAllMermaid);
+
+  // ── self-playing live-session demo (slide 12), faithful to the app UI ──
+  const DEMO_LINES = [
+    { who: 's1',  name: 'Speaker 1', at: '14:01:08', t: "Right, so on pricing — the worry's always been that teams above ten get penalized." },
+    { who: 'you', name: 'You',       at: '14:01:24', t: "Yeah — that's why we've been hesitant to rip up the per-seat model. The cliff is real." },
+    { who: 's1',  name: 'Speaker 1', at: '14:01:41', t: "What if we kept per-seat above ten, but a flat starter for nine and under?" },
+    { who: 's2',  name: 'Speaker 2', at: '14:02:02', t: "Migration's the painful bit — grandfathered accounts need a window to opt in." },
+    { who: 'you', name: 'You',       cursor: true,   t: "We could ship a banner two weeks before the change goes live." },
+  ];
+  const NUDGE_AFTER = 4; // reveal the nudge once the migration concern is raised
+  const NUDGE_HTML =
+    '<div class="nudge primary">' +
+      '<div class="n-head"><div class="n-src">notes/Pricing/<b>tiered-structure.md</b></div><span class="n-badge ok">81%</span></div>' +
+      '<p class="n-snip">“A flat starter band for teams under 10 avoids the per-seat cliff but risks margin compression if the average self-serve team grows past 6 users.”</p>' +
+      '<div class="n-suggest"><span class="n-ai">AI</span><span class="n-sg">Mention the margin-compression note from your own analysis — it pre-empts Speaker 2’s migration concern.</span></div>' +
+    '</div>' +
+    '<div class="nudge secondary"><div class="n-head"><div class="n-src">crm/<b>acme-account.md</b></div><span class="n-badge">68%</span></div><p class="n-snip" style="margin:0">“Acme had 8 seats at signup; expanded to 14 in March. Renewal is in November.”</p></div>' +
+    '<div class="nudge tertiary"><div class="n-head"><div class="n-src">notes/Q2-planning/<b>migration-policy.md</b></div><span class="n-badge">62%</span></div><p class="n-snip" style="margin:0">“Standard policy: 2-week banner + opt-in for grandfathered accounts.”</p></div>';
+
+  let demoTimers = [], demoTick = null, demoSecs = 840;
+  const pad = n => String(n).padStart(2, '0');
+  const fmt = s => pad(Math.floor(s / 60)) + ':' + pad(s % 60);
+
+  function resetDemo() {
+    demoTimers.forEach(clearTimeout); demoTimers = [];
+    if (demoTick) { clearInterval(demoTick); demoTick = null; }
+    demoSecs = 840;
+    const L = document.getElementById('demoLines');
+    const N = document.getElementById('demoNudge');
+    const T = document.getElementById('demoTimer');
+    if (L) L.innerHTML = ''; if (N) N.innerHTML = ''; if (T) T.textContent = fmt(840);
+  }
+
+  function startDemo() {
+    resetDemo();
+    const L = document.getElementById('demoLines');
+    const N = document.getElementById('demoNudge');
+    const T = document.getElementById('demoTimer');
+    if (!L) return;
+    demoTick = setInterval(() => { demoSecs++; if (T) T.textContent = fmt(demoSecs); }, 1000);
+
+    let delay = 500;
+    DEMO_LINES.forEach((ln, idx) => {
+      demoTimers.push(setTimeout(() => {
+        const tail = ln.cursor ? '<span class="cursor"></span>' : '<span class="stamp">' + ln.at + '</span>';
+        const d = document.createElement('div');
+        d.className = 'turn';
+        d.innerHTML = '<div class="who ' + ln.who + '">' + ln.name + '</div><div class="ttext">' + ln.t + tail + '</div>';
+        L.appendChild(d);
+        const box = L.closest('.tpane'); if (box) box.scrollTop = box.scrollHeight;
+      }, delay));
+      delay += 1500 + ln.t.length * 7;
+      if (idx === NUDGE_AFTER - 1) {
+        const at = delay - 250;
+        demoTimers.push(setTimeout(() => { if (N) N.innerHTML = NUDGE_HTML; }, at));
+      }
+    });
+    // loop so it keeps playing if you linger on the slide
+    demoTimers.push(setTimeout(startDemo, delay + 4200));
+  }
+
+  deck.on('slidechanged', (e) => {
+    if (e.currentSlide && e.currentSlide.id === 'slide-demo') startDemo();
+    else resetDemo();
+  });
+  // handle starting directly on the demo slide (e.g. via #/11)
+  deck.on('ready', (e) => {
+    if (e.currentSlide && e.currentSlide.id === 'slide-demo') startDemo();
+  });
 </script>
 </body>
 </html>
