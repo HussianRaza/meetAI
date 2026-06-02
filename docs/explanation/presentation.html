@@ -5,135 +5,285 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MeetAI — Project Presentation</title>
 
-  <!-- reveal.js core + theme (CDN) -->
+  <!-- reveal.js core (CDN) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reset.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
 
+  <!-- Distinctive type: Fraunces (display) · Newsreader (body) · JetBrains Mono (labels) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..900;1,9..144,400..700&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..500&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
   <style>
     :root {
-      --paper:   #f4f1ea;
-      --surface: #faf8f3;
-      --ink:     #1c1b19;
-      --muted:   #6f6a61;
-      --border:  #d9d3c7;
-      --amber:   #c8821e;
-      --green:   #4a7c59;
-      --red:     #b4452f;
-      --blue:    #3a5a8c;
-      --serif: Georgia, 'Times New Roman', serif;
-      --mono: 'SFMono-Regular', ui-monospace, 'JetBrains Mono', Menlo, monospace;
+      --paper:    #f2ecdf;
+      --paper-2:  #eae0cd;
+      --card:     #f7f1e6;
+      --ink:      #1a1710;
+      --ink-2:    #443d2e;
+      --muted:    #8b8270;
+      --line:     #d8ccb3;
+      --line-2:   #c8b896;
+      --rust:     #b4451e;
+      --rust-deep:#8c3413;
+      --gold:     #ab7d16;
+      --ok:       #50773f;
+      --blue:     #3b577f;
+      --display: 'Fraunces', Georgia, serif;
+      --body: 'Newsreader', Georgia, serif;
+      --mono: 'JetBrains Mono', ui-monospace, monospace;
     }
-    .reveal { font-family: var(--serif); font-size: 30px; color: var(--ink); }
+
+    html, body { background: var(--paper); }
+
+    /* warm atmosphere + paper grain overlay */
+    .bg-atmos {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background:
+        radial-gradient(120% 90% at 88% -10%, rgba(180,69,30,0.07), transparent 60%),
+        radial-gradient(100% 80% at -8% 110%, rgba(171,125,22,0.08), transparent 55%),
+        linear-gradient(180deg, #f4eee2 0%, #efe7d6 100%);
+    }
+    .bg-grain {
+      position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0.05;
+      mix-blend-mode: multiply;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    .reveal { font-family: var(--body); font-size: 28px; color: var(--ink-2); font-weight: 400; }
     .reveal .slides { text-align: left; }
-    .reveal section { background: var(--paper); }
-    .reveal h1, .reveal h2, .reveal h3 { font-family: var(--serif); color: var(--ink); font-weight: 600; letter-spacing: -0.01em; text-transform: none; }
-    .reveal h1 { font-size: 2.0em; }
-    .reveal h2 { font-size: 1.35em; margin-bottom: 0.4em; }
-    .reveal h3 { font-size: 1.0em; color: var(--muted); }
-    .reveal p, .reveal li { line-height: 1.45; }
-    .reveal ul { display: block; }
-    .reveal em { color: var(--amber); font-style: italic; }
-    .reveal strong { color: var(--ink); }
-    .reveal .muted { color: var(--muted); }
-    .reveal .mono { font-family: var(--mono); font-size: 0.7em; color: var(--muted); text-transform: uppercase; letter-spacing: 0.15em; }
+    .reveal section { background: transparent; }
+
+    .reveal h1, .reveal h2, .reveal h3 {
+      font-family: var(--display); color: var(--ink); font-weight: 600;
+      letter-spacing: -0.015em; line-height: 1.02; text-transform: none; margin: 0;
+    }
+    .reveal h1 { font-size: 5.6rem; font-weight: 600; font-optical-sizing: auto; }
+    .reveal h2 { font-size: 2.7rem; margin-bottom: 0.5em; }
+    .reveal h3 { font-size: 1.25rem; color: var(--ink-2); font-weight: 500; }
+    .reveal p, .reveal li { line-height: 1.5; color: var(--ink-2); }
+    .reveal strong { color: var(--ink); font-weight: 600; }
+    .reveal em { color: var(--rust); font-style: italic; }
     .reveal a { color: var(--blue); }
+    .muted { color: var(--muted); }
 
-    /* kicker / chips */
-    .kicker { font-family: var(--mono); font-size: 0.55em; letter-spacing: 0.2em; text-transform: uppercase; color: var(--amber); margin-bottom: 0.6em; }
-    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-    .chip { font-family: var(--mono); font-size: 0.5em; border: 1px solid var(--border); background: var(--surface); color: var(--muted); padding: 4px 10px; border-radius: 999px; }
+    /* editorial kicker: rule + tracked mono label */
+    .kicker { display: flex; align-items: center; gap: 12px; font-family: var(--mono);
+      font-size: 0.62rem; letter-spacing: 0.32em; text-transform: uppercase; color: var(--rust);
+      font-weight: 500; margin-bottom: 0.7em; }
+    .kicker::before { content: ""; width: 34px; height: 2px; background: var(--rust); display: inline-block; }
 
-    /* two-column */
-    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
-    .card .mono { display:block; margin-bottom: 6px; }
+    /* folio (top-right) + hairline */
+    .folio { position: absolute; top: 26px; right: 30px; z-index: 5;
+      font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.22em; color: var(--muted); text-transform: uppercase; }
+    .reveal .slides section > .rule { height: 1px; background: linear-gradient(90deg, var(--line-2), transparent); border: 0; margin: 0 0 26px; }
+
+    .lead { font-size: 1.15rem; color: var(--ink-2); }
+    ul { display: block; }
+    .reveal ul { list-style: none; margin-left: 0; }
+    .reveal ul li { position: relative; padding-left: 26px; margin-bottom: 0.5em; }
+    .reveal ul li::before { content: "—"; position: absolute; left: 0; color: var(--rust); font-family: var(--mono); }
+
+    /* chips */
+    .chips { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
+    .chip { font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.06em; border: 1px solid var(--line-2);
+      background: var(--card); color: var(--ink-2); padding: 6px 12px; border-radius: 2px; }
+    .chip.hot { border-color: var(--rust); color: var(--rust); }
+
+    /* cards */
+    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: stretch; }
+    .card { background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--line-2);
+      border-radius: 3px; padding: 18px 20px; box-shadow: 0 1px 0 rgba(0,0,0,0.02), 0 14px 28px -22px rgba(40,30,10,0.45); }
+    .card.accent { border-left-color: var(--rust); }
+    .card .tag { display: block; font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.16em;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+    .card.accent .tag { color: var(--rust); }
+    .card .big { font-family: var(--display); font-size: 1.05rem; color: var(--ink); }
 
     /* tables */
-    .reveal table { font-size: 0.62em; border-collapse: collapse; width: 100%; }
-    .reveal table th { color: var(--muted); font-family: var(--mono); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.82em; border-bottom: 2px solid var(--border); text-align: left; padding: 6px 10px; }
-    .reveal table td { border-bottom: 1px solid var(--border); padding: 6px 10px; vertical-align: top; }
+    .reveal table { font-size: 0.66rem; border-collapse: collapse; width: 100%; font-family: var(--body); }
+    .reveal table th { color: var(--rust); font-family: var(--mono); font-weight: 500; text-transform: uppercase;
+      letter-spacing: 0.1em; font-size: 0.82em; border-bottom: 2px solid var(--line-2); text-align: left; padding: 8px 12px; }
+    .reveal table td { border-bottom: 1px solid var(--line); padding: 7px 12px; vertical-align: top; color: var(--ink-2); }
+    .reveal table tr td:first-child { font-family: var(--mono); font-size: 0.92em; color: var(--ink); }
 
-    /* mermaid sizing — fit diagrams to the slide */
-    .mermaid { background: transparent; text-align: center; }
-    .mermaid svg { max-height: 470px; width: auto !important; height: auto !important; }
-    .diagram-slide h2 { margin-bottom: 0.2em; }
-    .caption { font-family: var(--mono); font-size: 0.5em; color: var(--muted); margin-top: 8px; text-align: center; }
+    /* mermaid */
+    .diagram { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 4px;
+      padding: 22px 14px 10px; box-shadow: 0 18px 44px -30px rgba(40,30,10,0.6); }
+    .diagram::before { content: attr(data-fig); position: absolute; top: 11px; left: 16px;
+      font-family: var(--mono); font-size: 0.56rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--rust); }
+    .mermaid { background: transparent; text-align: center; min-height: 60px; }
+    .mermaid svg { max-height: 486px; width: auto !important; height: auto !important; }
+    .caption { font-family: var(--mono); font-size: 0.56rem; letter-spacing: 0.04em; color: var(--muted);
+      margin-top: 12px; text-align: center; }
 
-    .reveal .slide-number { font-family: var(--mono); color: var(--muted); background: transparent; }
-    .footer { position: absolute; bottom: 12px; left: 24px; font-family: var(--mono); font-size: 12px; color: var(--muted); letter-spacing: 0.1em; }
-    .big-num { font-family: var(--mono); color: var(--amber); font-size: 0.8em; }
+    /* number callout */
+    .stat { font-family: var(--display); color: var(--rust); font-weight: 600; }
+
+    /* reveal chrome */
+    .reveal .slide-number { font-family: var(--mono); color: var(--muted); background: transparent; font-size: 0.62rem; letter-spacing: 0.15em; right: 30px; bottom: 22px; }
+    .reveal .progress { color: var(--rust); height: 3px; }
+    .reveal .controls { color: var(--rust); }
+
+    /* ── staggered entrance ── */
+    @keyframes rise { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+    .reveal .present .stagger > * { opacity: 0; animation: rise 0.62s cubic-bezier(.2,.75,.2,1) forwards; }
+    .reveal .present .stagger > *:nth-child(1){ animation-delay: .04s; }
+    .reveal .present .stagger > *:nth-child(2){ animation-delay: .12s; }
+    .reveal .present .stagger > *:nth-child(3){ animation-delay: .20s; }
+    .reveal .present .stagger > *:nth-child(4){ animation-delay: .28s; }
+    .reveal .present .stagger > *:nth-child(5){ animation-delay: .36s; }
+    .reveal .present .stagger > *:nth-child(6){ animation-delay: .44s; }
+    .reveal .present .stagger > *:nth-child(7){ animation-delay: .52s; }
+    .reveal .present .stagger > *:nth-child(8){ animation-delay: .60s; }
+    /* never hide content in PDF export */
+    .print-pdf .stagger > * { opacity: 1 !important; animation: none !important; transform: none !important; }
+    /* drop the raster grain in PDF (keeps file size small; vector atmosphere stays) */
+    .print-pdf .bg-grain { display: none !important; }
+
+    /* dark demo slide */
+    section.dark { color: #e9e2d2; }
+    section.dark h2 { color: #faf6ec; }
+    section.dark .kicker { color: var(--gold); }
+    section.dark .kicker::before { background: var(--gold); }
+    section.dark ol { color: #d8cfba; }
+    .dark-bg { position: absolute; inset: -60px; z-index:-1; background:
+      radial-gradient(90% 70% at 80% 0%, rgba(180,69,30,0.25), transparent 60%),
+      linear-gradient(165deg, #211d14 0%, #14110b 100%); }
+
+    /* title slide */
+    .title-wrap { position: relative; z-index: 1; }
+    .title-wave { position: absolute; right: -1%; top: 50%; transform: translateY(-50%);
+      width: 46%; max-width: 600px; height: 268px; color: var(--rust); opacity: 0.12; z-index: 0; pointer-events: none; }
+    .title-wave svg { width: 100%; height: 100%; display: block; }
+    .title-mark { font-family: var(--display); font-weight: 600; font-size: 8.2rem; line-height: 0.9;
+      color: var(--ink); letter-spacing: -0.03em; }
+    .title-mark .ai { color: var(--rust); font-style: italic; }
+    .title-underline { width: 220px; height: 5px; background: var(--rust); margin: 18px 0 22px; }
+    .title-sub { font-family: var(--display); font-style: italic; font-size: 1.9rem; color: var(--ink-2); font-weight: 400; }
   </style>
 </head>
 <body>
+<div class="bg-atmos"></div>
+<div class="bg-grain"></div>
+
 <div class="reveal">
   <div class="slides">
 
-    <!-- 1. TITLE -->
-    <section data-background-color="#f4f1ea">
-      <div class="kicker">Final Year Design Project</div>
-      <h1>MeetAI</h1>
-      <h3 style="margin-top:0.2em;">A privacy-first, on-device AI meeting assistant</h3>
-      <p class="muted" style="margin-top:1.2em; font-size:0.7em;">
-        Records · transcribes live · assists in real time · summarizes — all on your own machine.
-      </p>
-      <div class="chips">
-        <span class="chip">Tauri v2</span><span class="chip">Rust + Tokio</span>
-        <span class="chip">React + TS</span><span class="chip">SQLite</span>
-        <span class="chip">whisper.cpp</span><span class="chip">Local embeddings</span>
-        <span class="chip">Groq / Ollama</span>
+    <!-- 1 · TITLE -->
+    <section>
+      <div class="folio">Final Year Design Project · 2026</div>
+      <div class="title-wave" aria-hidden="true">
+        <svg viewBox="0 0 520 240" preserveAspectRatio="xMidYMid meet" fill="currentColor">
+          <rect x="6"   y="105" width="9" height="30"  rx="4.5"/>
+          <rect x="26"  y="88"  width="9" height="64"  rx="4.5"/>
+          <rect x="46"  y="65"  width="9" height="110" rx="4.5"/>
+          <rect x="66"  y="45"  width="9" height="150" rx="4.5"/>
+          <rect x="86"  y="72"  width="9" height="96"  rx="4.5"/>
+          <rect x="106" y="93"  width="9" height="54"  rx="4.5"/>
+          <rect x="126" y="55"  width="9" height="130" rx="4.5"/>
+          <rect x="146" y="30"  width="9" height="180" rx="4.5"/>
+          <rect x="166" y="60"  width="9" height="120" rx="4.5"/>
+          <rect x="186" y="85"  width="9" height="70"  rx="4.5"/>
+          <rect x="206" y="100" width="9" height="40"  rx="4.5"/>
+          <rect x="226" y="70"  width="9" height="100" rx="4.5"/>
+          <rect x="246" y="38"  width="9" height="164" rx="4.5"/>
+          <rect x="266" y="20"  width="9" height="200" rx="4.5"/>
+          <rect x="286" y="45"  width="9" height="150" rx="4.5"/>
+          <rect x="306" y="78"  width="9" height="84"  rx="4.5"/>
+          <rect x="326" y="60"  width="9" height="120" rx="4.5"/>
+          <rect x="346" y="35"  width="9" height="170" rx="4.5"/>
+          <rect x="366" y="65"  width="9" height="110" rx="4.5"/>
+          <rect x="386" y="92"  width="9" height="56"  rx="4.5"/>
+          <rect x="406" y="105" width="9" height="30"  rx="4.5"/>
+          <rect x="426" y="81"  width="9" height="78"  rx="4.5"/>
+          <rect x="446" y="55"  width="9" height="130" rx="4.5"/>
+          <rect x="466" y="75"  width="9" height="90"  rx="4.5"/>
+          <rect x="486" y="98"  width="9" height="44"  rx="4.5"/>
+        </svg>
+      </div>
+      <div class="title-wrap stagger">
+        <div class="kicker">On-device · privacy-first</div>
+        <div class="title-mark">Meet<span class="ai">AI</span></div>
+        <div class="title-underline"></div>
+        <div class="title-sub">An AI meeting assistant that never leaves your machine.</div>
+        <p class="muted" style="margin-top:1.1em; font-size:0.8rem;">
+          Records both sides · transcribes live · assists in real time · summarizes — entirely on-device.
+        </p>
+        <div class="chips">
+          <span class="chip">Tauri v2</span><span class="chip">Rust · Tokio</span>
+          <span class="chip">React · TS</span><span class="chip">SQLite</span>
+          <span class="chip">whisper.cpp</span><span class="chip">Local embeddings</span>
+          <span class="chip">Groq / Ollama</span>
+        </div>
       </div>
     </section>
 
-    <!-- 2. PROBLEM -->
+    <!-- 2 · PROBLEM -->
     <section>
-      <div class="kicker">The problem</div>
-      <h2>Today's meeting tools fall short</h2>
-      <div class="cols">
-        <div class="card"><span class="mono">1 · Privacy</span>They upload your audio &amp; transcripts to the cloud — unacceptable for confidential meetings.</div>
-        <div class="card"><span class="mono">2 · Passive</span>They summarize <em>after</em> the fact, but never help you <em>during</em> the conversation.</div>
+      <div class="folio">MeetAI · 02</div>
+      <div class="stagger">
+        <div class="kicker">The problem</div>
+        <h2>Today's meeting tools fall short</h2>
+        <hr class="rule" />
+        <div class="cols">
+          <div class="card"><span class="tag">01 — Privacy</span><span class="big">They upload your audio &amp; transcripts to the cloud — unacceptable for confidential meetings.</span></div>
+          <div class="card"><span class="tag">02 — Passive</span><span class="big">They summarize <em>after</em> the fact, but never help you <em>during</em> the conversation.</span></div>
+        </div>
+        <div class="cols" style="margin-top:18px;">
+          <div class="card"><span class="tag">03 — Lock-in</span><span class="big">Your meeting history lives in someone else's database.</span></div>
+          <div class="card accent"><span class="tag">MeetAI's answer</span><span class="big">On-device · real-time assistance · local data you own.</span></div>
+        </div>
       </div>
-      <div class="cols" style="margin-top:20px;">
-        <div class="card"><span class="mono">3 · Lock-in</span>Your meeting history lives in someone else's database.</div>
-        <div class="card" style="border-color:var(--amber);"><span class="mono" style="color:var(--amber)">MeetAI's answer</span>On-device · real-time assistance · local data you own.</div>
+    </section>
+
+    <!-- 3 · WHAT IT DOES -->
+    <section>
+      <div class="folio">MeetAI · 03</div>
+      <div class="stagger">
+        <div class="kicker">Capabilities</div>
+        <h2>What MeetAI does</h2>
+        <hr class="rule" />
+        <ul>
+          <li><strong>Records two channels</strong> — your mic <span class="muted">("you")</span> + system audio <span class="muted">("speaker")</span>, capturing both sides.</li>
+          <li><strong>Transcribes live</strong> with a local Whisper model — no audio leaves the device.</li>
+          <li><strong>Nudges you</strong> — searches your personal notes as you talk, surfacing the relevant snippet <span class="muted">(+ optional AI talking point)</span>.</li>
+          <li><strong>Summarizes</strong> — overview, decisions, action items, topics.</li>
+          <li><strong>Search &amp; Chat</strong> across your entire meeting history.</li>
+        </ul>
       </div>
     </section>
 
-    <!-- 3. WHAT IT DOES -->
+    <!-- 4 · STACK -->
     <section>
-      <div class="kicker">Capabilities</div>
-      <h2>What MeetAI does</h2>
-      <ul>
-        <li><strong>Records two channels</strong> — your mic <span class="muted">("you")</span> + system audio <span class="muted">("speaker")</span>, so it captures both sides.</li>
-        <li><strong>Transcribes live</strong> with a local Whisper model — no audio leaves the device.</li>
-        <li><strong>Nudges you</strong> — searches your personal notes as you talk, surfacing the relevant snippet (+ optional AI talking point).</li>
-        <li><strong>Summarizes</strong> — overview, decisions, action items, topics.</li>
-        <li><strong>Search &amp; Chat</strong> across your entire meeting history.</li>
-      </ul>
+      <div class="folio">MeetAI · 04</div>
+      <div class="stagger">
+        <div class="kicker">Technology</div>
+        <h2>Built local-first &amp; cross-platform</h2>
+        <hr class="rule" />
+        <table>
+          <tr><th>Layer</th><th>Technology</th></tr>
+          <tr><td>Desktop runtime</td><td>Tauri v2 — Rust core + system WebView</td></tr>
+          <tr><td>Backend</td><td>Rust, async with Tokio</td></tr>
+          <tr><td>Frontend</td><td>React 19 + TypeScript, Vite, Tailwind, Zustand</td></tr>
+          <tr><td>Storage</td><td>SQLite (WAL) via sqlx + FTS5</td></tr>
+          <tr><td>Audio</td><td>cpal (mic) · WASAPI loopback (Win) / parec (Linux)</td></tr>
+          <tr><td>Speech-to-text</td><td>whisper-rs (whisper.cpp)</td></tr>
+          <tr><td>Embeddings</td><td>fastembed — BGE-small-en, 384-dim, local</td></tr>
+          <tr><td>LLM</td><td>Groq or local Ollama (OpenAI-compatible)</td></tr>
+        </table>
+        <p class="muted" style="font-size:0.62rem; margin-top:14px;">The only data that leaves the device is text sent to the LLM — and that can be a fully-local Ollama.</p>
+      </div>
     </section>
 
-    <!-- 4. STACK -->
+    <!-- 5 · ARCHITECTURE -->
     <section>
-      <div class="kicker">Technology</div>
-      <h2>Built for local-first &amp; cross-platform</h2>
-      <table>
-        <tr><th>Layer</th><th>Technology</th></tr>
-        <tr><td>Desktop runtime</td><td>Tauri v2 — Rust core + system WebView</td></tr>
-        <tr><td>Backend</td><td>Rust, async with Tokio</td></tr>
-        <tr><td>Frontend</td><td>React 19 + TypeScript, Vite, Tailwind, Zustand</td></tr>
-        <tr><td>Storage</td><td>SQLite (WAL) via sqlx + FTS5</td></tr>
-        <tr><td>Audio</td><td>cpal (mic) · WASAPI loopback (Win) / parec (Linux)</td></tr>
-        <tr><td>Speech-to-text</td><td>whisper-rs (whisper.cpp)</td></tr>
-        <tr><td>Embeddings</td><td>fastembed — BGE-small-en, 384-dim, local</td></tr>
-        <tr><td>LLM</td><td>Groq or local Ollama (OpenAI-compatible)</td></tr>
-      </table>
-      <p class="muted" style="font-size:0.6em; margin-top:14px;">The only data that leaves the device is text sent to the LLM — and that can be a fully-local Ollama.</p>
-    </section>
-
-    <!-- 5. ARCHITECTURE (diagram) -->
-    <section class="diagram-slide">
-      <div class="kicker">Architecture</div>
-      <h2>Thin UI, powerful Rust core</h2>
-      <pre class="mermaid">
+      <div class="folio">MeetAI · 05</div>
+      <div class="stagger">
+        <div class="kicker">Architecture</div>
+        <h2>Thin UI, powerful Rust core</h2>
+        <div class="diagram" data-fig="Fig. 01 · System architecture">
+          <pre class="mermaid">
 flowchart TB
     subgraph UI["Frontend — React + TS (WebView)"]
         IPCJS["ipc wrappers"]
@@ -162,15 +312,20 @@ flowchart TB
     KB --> MODELS
     OVERLAY -. "same events" .-> CMDS
     MCP -- "read-only" --> DB
-      </pre>
-      <div class="caption">UI ↔ Rust through only two channels: invoke() commands and emitted events.</div>
+          </pre>
+          <div class="caption">UI ↔ Rust through only two channels: invoke() commands and emitted events.</div>
+        </div>
+      </div>
     </section>
 
-    <!-- 6. LIVE PIPELINE (diagram) -->
-    <section class="diagram-slide">
-      <div class="kicker">The technical centrepiece</div>
-      <h2>Live recording pipeline</h2>
-      <pre class="mermaid">
+    <!-- 6 · LIVE PIPELINE -->
+    <section>
+      <div class="folio">MeetAI · 06</div>
+      <div class="stagger">
+        <div class="kicker">The technical centrepiece</div>
+        <h2>Live recording pipeline</h2>
+        <div class="diagram" data-fig="Fig. 02 · Live recording pipeline">
+          <pre class="mermaid">
 flowchart LR
     MIC["Mic thread&lt;br/&gt;(cpal)"] --> CH(("mpsc"))
     SYS["System thread&lt;br/&gt;(WASAPI / parec)"] --> CH
@@ -182,15 +337,20 @@ flowchart LR
     WSP --> EMIT["emit transcript"]
     WSP --> DBW["INSERT segment"]
     EMIT --> FE["Live UI"]
-      </pre>
-      <div class="caption">Two capture threads → one channel → resample → tee to WAV + per-source VAD → Whisper off the async runtime.</div>
+          </pre>
+          <div class="caption">Two capture threads → one channel → resample → tee to WAV + per-source VAD → Whisper off the async runtime.</div>
+        </div>
+      </div>
     </section>
 
-    <!-- 7. NUDGE (diagram) -->
-    <section class="diagram-slide">
-      <div class="kicker">What makes it active</div>
-      <h2>Real-time KB nudges</h2>
-      <pre class="mermaid">
+    <!-- 7 · NUDGE -->
+    <section>
+      <div class="folio">MeetAI · 07</div>
+      <div class="stagger">
+        <div class="kicker">What makes it active</div>
+        <h2>Real-time KB nudges</h2>
+        <div class="diagram" data-fig="Fig. 03 · Real-time nudge loop">
+          <pre class="mermaid">
 flowchart LR
     LOOP["every interval&lt;br/&gt;(stop-checked)"] --> Q["last 40 words"]
     Q --> SEARCH["KB cosine search"]
@@ -202,15 +362,20 @@ flowchart LR
     LLM --> CARD
     CARD --> EMIT["emit nudge-update"]
     EMIT --> UI["Main + Overlay"]
-      </pre>
-      <div class="caption">Local semantic search over your notes, score threshold + Jaccard de-dup, optional one-line LLM suggestion.</div>
+          </pre>
+          <div class="caption">Local semantic search over your notes, score threshold + Jaccard de-dup, optional one-line LLM suggestion.</div>
+        </div>
+      </div>
     </section>
 
-    <!-- 8. POST-MEETING (diagram) -->
-    <section class="diagram-slide">
-      <div class="kicker">After you stop</div>
-      <h2>Post-meeting job queue</h2>
-      <pre class="mermaid">
+    <!-- 8 · POST-MEETING -->
+    <section>
+      <div class="folio">MeetAI · 08</div>
+      <div class="stagger">
+        <div class="kicker">After you stop</div>
+        <h2>Post-meeting job queue</h2>
+        <div class="diagram" data-fig="Fig. 04 · Post-meeting jobs">
+          <pre class="mermaid">
 flowchart LR
     STOP["meeting_stop"] --> Q(("job queue"))
     Q --> RUN["sequential worker"]
@@ -221,15 +386,20 @@ flowchart LR
     OBS -- yes --> EXPORT["write markdown note"]
     RUN --> PROG["emit job-progress"]
     PROG --> FE["PostMeeting refreshes"]
-      </pre>
-      <div class="caption">One worker, sequential; each job tracked in a jobs table; failures reported, not fatal.</div>
+          </pre>
+          <div class="caption">One worker, sequential; each job tracked in a jobs table; failures reported, not fatal.</div>
+        </div>
+      </div>
     </section>
 
-    <!-- 9. DATA MODEL (diagram) -->
-    <section class="diagram-slide">
-      <div class="kicker">Your data, in one file</div>
-      <h2>Local SQLite schema</h2>
-      <pre class="mermaid">
+    <!-- 9 · DATA MODEL -->
+    <section>
+      <div class="folio">MeetAI · 09</div>
+      <div class="stagger">
+        <div class="kicker">Your data, in one file</div>
+        <h2>Local SQLite schema</h2>
+        <div class="diagram" data-fig="Fig. 05 · Data model">
+          <pre class="mermaid">
 erDiagram
     meetings ||--o{ transcript_segments : "has"
     meetings ||--o| summaries : "has"
@@ -237,64 +407,81 @@ erDiagram
     meetings ||--o{ meeting_chunks : "embeds"
     meetings ||--o{ jobs : "tracks"
     kb_files ||--o{ kb_chunks : "embeds"
-      </pre>
-      <div class="caption">Everything — meetings, transcripts, summaries, embeddings, KB index — in one DB the user owns.</div>
-    </section>
-
-    <!-- 10. CHALLENGE: AUDIO -->
-    <section>
-      <div class="kicker">Hardest engineering problem</div>
-      <h2>Cross-platform system audio</h2>
-      <div class="cols">
-        <div class="card"><span class="mono">Linux</span>PulseAudio / PipeWire <strong>monitor source</strong> (cpal or <code>parec</code>).</div>
-        <div class="card"><span class="mono">Windows</span>No loopback device — use native <strong>WASAPI loopback</strong>: open the <em>output</em> device in capture-with-loopback mode.</div>
+          </pre>
+          <div class="caption">Everything — meetings, transcripts, summaries, embeddings, KB index — in one DB the user owns.</div>
+        </div>
       </div>
-      <ul style="margin-top:18px; font-size:0.78em;">
-        <li><strong>Compile-time platform split</strong> — each OS builds only its own backend.</li>
-        <li><strong>No more silent failure</strong> — emits a status event; UI warns if only the mic is captured.</li>
-        <li><strong>Validated</strong> the Windows API in isolation against the Windows target — caught a real signature bug before shipping.</li>
-      </ul>
     </section>
 
-    <!-- 11. ROBUSTNESS -->
+    <!-- 10 · CHALLENGE: AUDIO -->
     <section>
-      <div class="kicker">Quality &amp; reliability</div>
-      <h2>Hardened for real use</h2>
-      <ul>
-        <li><strong>Atomic model downloads</strong> — an interrupted download can't corrupt state.</li>
-        <li><strong>Poison-safe locking</strong> — one thread's failure can't crash the app.</li>
-        <li><strong>Calendar-correct dates</strong> &amp; <strong>input clamping</strong>.</li>
-        <li><strong>UI error + retry states</strong> instead of infinite spinners.</li>
-        <li>Backend &amp; frontend compile clean; <strong>documented end-to-end</strong>.</li>
-      </ul>
-    </section>
-
-    <!-- 12. DEMO -->
-    <section data-background-color="#1c1b19">
-      <div class="kicker" style="color:var(--amber)">Live demo</div>
-      <h2 style="color:#faf8f3;">Let's see it run</h2>
-      <ol style="color:#d9d3c7; font-size:0.8em;">
-        <li>Library → existing meetings</li>
-        <li>Start a meeting → live transcript (You vs Speaker) + a nudge card</li>
-        <li>Floating overlay (Ctrl+Shift+O)</li>
-        <li>Stop → job badges go running → done</li>
-        <li>Summary, action items, export to markdown</li>
-        <li>Chat → a cited answer across meetings</li>
-      </ol>
-    </section>
-
-    <!-- 13. CONCLUSION -->
-    <section>
-      <div class="kicker">Conclusion</div>
-      <h2>Private. Active. Yours.</h2>
-      <p style="font-size:0.8em;">MeetAI is an on-device meeting assistant that helps you <em>during</em> the conversation and keeps your data on your machine.</p>
-      <h3 style="margin-top:1em;">Future work</h3>
-      <div class="chips">
-        <span class="chip">Speaker diarization</span>
-        <span class="chip">Parakeet high-accuracy STT</span>
-        <span class="chip">ANN vector search (sqlite-vec)</span>
+      <div class="folio">MeetAI · 10</div>
+      <div class="stagger">
+        <div class="kicker">Hardest engineering problem</div>
+        <h2>Cross-platform system audio</h2>
+        <hr class="rule" />
+        <div class="cols">
+          <div class="card"><span class="tag">Linux</span><span class="big">PulseAudio / PipeWire <strong>monitor source</strong> (cpal or <code>parec</code>).</span></div>
+          <div class="card accent"><span class="tag">Windows</span><span class="big">No loopback device — native <strong>WASAPI loopback</strong>: open the <em>output</em> device in capture-with-loopback mode.</span></div>
+        </div>
+        <ul style="margin-top:18px; font-size:0.82rem;">
+          <li><strong>Compile-time platform split</strong> — each OS builds only its own backend.</li>
+          <li><strong>No more silent failure</strong> — emits a status event; the UI warns if only the mic is captured.</li>
+          <li><strong>Validated</strong> the Windows API against the Windows target in isolation — caught a real signature bug before shipping.</li>
+        </ul>
       </div>
-      <p class="muted" style="margin-top:1.4em; font-size:0.7em;">Thank you — questions welcome.</p>
+    </section>
+
+    <!-- 11 · ROBUSTNESS -->
+    <section>
+      <div class="folio">MeetAI · 11</div>
+      <div class="stagger">
+        <div class="kicker">Quality &amp; reliability</div>
+        <h2>Hardened for real use</h2>
+        <hr class="rule" />
+        <ul>
+          <li><strong>Atomic model downloads</strong> — an interrupted download can't corrupt state.</li>
+          <li><strong>Poison-safe locking</strong> — one thread's failure can't crash the app.</li>
+          <li><strong>Calendar-correct dates</strong> &amp; <strong>input clamping</strong>.</li>
+          <li><strong>UI error + retry states</strong> instead of infinite spinners.</li>
+          <li>Backend &amp; frontend compile clean; <strong>documented end-to-end</strong>.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 12 · DEMO -->
+    <section class="dark" data-background-gradient="radial-gradient(70% 90% at 82% 8%, #3a2414 0%, #211d14 38%, #130f09 100%)">
+      <div class="folio" style="color:#9a8f76;">MeetAI · 12</div>
+      <div class="stagger">
+        <div class="kicker">Live demo</div>
+        <h2>Let's see it run</h2>
+        <ol style="font-size:0.84rem; line-height:1.7; padding-left:1.1em;">
+          <li>Library → existing meetings</li>
+          <li>Start a meeting → live transcript (You vs Speaker) + a nudge card</li>
+          <li>Floating overlay (Ctrl + Shift + O)</li>
+          <li>Stop → job badges go running → done</li>
+          <li>Summary, action items, export to markdown</li>
+          <li>Chat → a cited answer across meetings</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 13 · CONCLUSION -->
+    <section>
+      <div class="folio">MeetAI · 13</div>
+      <div class="stagger">
+        <div class="kicker">Conclusion</div>
+        <h2>Private. Active. <em>Yours.</em></h2>
+        <hr class="rule" />
+        <p class="lead">MeetAI is an on-device meeting assistant that helps you <em>during</em> the conversation and keeps your data on your machine.</p>
+        <h3 style="margin-top:1.1em; font-family:var(--mono); font-size:0.62rem; letter-spacing:0.2em; text-transform:uppercase; color:var(--muted);">Future work</h3>
+        <div class="chips" style="margin-top:10px;">
+          <span class="chip hot">Speaker diarization</span>
+          <span class="chip hot">Parakeet high-accuracy STT</span>
+          <span class="chip hot">ANN vector search (sqlite-vec)</span>
+        </div>
+        <p class="muted" style="margin-top:1.5em; font-family:var(--display); font-style:italic; font-size:1.1rem;">Thank you — questions welcome.</p>
+      </div>
     </section>
 
   </div>
@@ -306,18 +493,20 @@ erDiagram
 <script type="module">
   import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
 
-  // Theme mermaid to match the deck
   mermaid.initialize({
     startOnLoad: false,
     theme: 'base',
     themeVariables: {
-      fontFamily: 'Georgia, serif',
-      primaryColor: '#faf8f3',
-      primaryBorderColor: '#c8821e',
-      primaryTextColor: '#1c1b19',
-      lineColor: '#6f6a61',
-      secondaryColor: '#f4f1ea',
-      tertiaryColor: '#f4f1ea'
+      fontFamily: 'Newsreader, Georgia, serif',
+      fontSize: '15px',
+      primaryColor: '#f7f1e6',
+      primaryBorderColor: '#b4451e',
+      primaryTextColor: '#1a1710',
+      lineColor: '#443d2e',
+      secondaryColor: '#eae0cd',
+      tertiaryColor: '#f2ecdf',
+      clusterBkg: '#efe7d6',
+      clusterBorder: '#c8b896'
     }
   });
 
@@ -325,17 +514,16 @@ erDiagram
     hash: true,
     slideNumber: 'c/t',
     transition: 'fade',
+    transitionSpeed: 'slow',
     width: 1280,
     height: 720,
-    margin: 0.06,
+    margin: 0.07,
     pdfMaxPagesPerSlide: 1,
     plugins: [ window.RevealNotes ],
   });
 
-  // Render each diagram OFF-DOM with mermaid.render() and inject the finished SVG.
-  // reveal.js scales slides with CSS transform, which corrupts mermaid's live text
-  // measurement (clipped labels). Rendering off-DOM measures at scale 1, then the
-  // baked SVG just scales uniformly inside the slide.
+  // Render diagrams OFF-DOM (reveal scales slides, which corrupts mermaid's live
+  // text measurement). Render at scale 1, then inject the baked SVG.
   async function renderAllMermaid() {
     const blocks = [...document.querySelectorAll('pre.mermaid')];
     for (let i = 0; i < blocks.length; i++) {
@@ -344,9 +532,7 @@ erDiagram
         const { svg } = await mermaid.render('mmd-svg-' + i, code);
         blocks[i].innerHTML = svg;
         blocks[i].classList.add('mm-done');
-      } catch (e) {
-        console.error('mermaid render error on block ' + i, e);
-      }
+      } catch (e) { console.error('mermaid render error on block ' + i, e); }
     }
   }
 
