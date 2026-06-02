@@ -81,7 +81,14 @@ pub async fn transcribe(model: &WhisperModel, samples: Vec<f32>) -> Result<Strin
         params.set_print_special(false);
         params.set_translate(false);
         params.set_no_context(true);
-        params.set_n_threads(2);
+        // Use half the logical CPUs, clamped to [2, 8].
+        // Whisper.cpp doesn't scale linearly past ~8 threads, and we leave
+        // headroom for the UI + audio capture threads.
+        let logical_cpus = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(4);
+        let whisper_threads = (logical_cpus / 2).clamp(2, 8) as i32;
+        params.set_n_threads(whisper_threads);
 
         state
             .full(params, &samples)
@@ -158,30 +165,46 @@ pub async fn download_model(
     }
 
     let total = response.content_length().unwrap_or(0);
-    let mut file = tokio::fs::File::create(&dest).await?;
+    // Download to a temp file and atomically rename on success, so an interrupted
+    // download never leaves a partial file that `path.exists()` reports as "ready".
+    let tmp = dest.with_extension("bin.partial");
+    let mut file = tokio::fs::File::create(&tmp).await?;
     let mut downloaded: u64 = 0;
 
-    while let Some(chunk) = response.chunk().await? {
-        file.write_all(&chunk).await?;
-        downloaded += chunk.len() as u64;
-        let percent = if total > 0 {
-            downloaded * 100 / total
-        } else {
-            0
-        };
-        let _ = app.emit(
-            "whisper-download-progress",
-            serde_json::json!({
-                "model": model_name,
-                "downloaded": downloaded,
-                "total": total,
-                "percent": percent,
-                "done": false,
-            }),
-        );
+    let download_result: Result<()> = async {
+        while let Some(chunk) = response.chunk().await? {
+            file.write_all(&chunk).await?;
+            downloaded += chunk.len() as u64;
+            let percent = if total > 0 {
+                downloaded * 100 / total
+            } else {
+                0
+            };
+            let _ = app.emit(
+                "whisper-download-progress",
+                serde_json::json!({
+                    "model": model_name,
+                    "downloaded": downloaded,
+                    "total": total,
+                    "percent": percent,
+                    "done": false,
+                }),
+            );
+        }
+        file.flush().await?;
+        Ok(())
+    }
+    .await;
+
+    if let Err(e) = download_result {
+        drop(file);
+        let _ = tokio::fs::remove_file(&tmp).await;
+        return Err(e);
     }
 
-    file.flush().await?;
+    drop(file);
+    tokio::fs::rename(&tmp, &dest).await?;
+
     let _ = app.emit(
         "whisper-download-progress",
         serde_json::json!({

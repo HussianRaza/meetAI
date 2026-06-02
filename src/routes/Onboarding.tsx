@@ -25,9 +25,9 @@ export default function Onboarding() {
   };
 
   const saveKeyAndNext = async () => {
-    if (groqKey.trim()) {
-      await ipc.settingsSet("groq_key", groqKey.trim()).catch(console.error);
-    }
+    // Guard: never persist an empty key — App.tsx would loop back into onboarding.
+    if (!groqKey.trim()) return;
+    await ipc.settingsSet("groq_key", groqKey.trim()).catch(console.error);
     setStep(3);
   };
 

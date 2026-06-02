@@ -44,3 +44,7 @@ uuid = { version = "1", features = ["v4"] }
 log = "0.4"
 simplelog = "0.12"
 
+# Windows-only: WASAPI loopback for system ("other party") audio capture
+[target.'cfg(target_os = "windows")'.dependencies]
+wasapi = "0.15"
+

@@ -388,7 +388,10 @@ export default function PostMeeting() {
   const [error, setError] = useState("");
 
   const load = useCallback(() => {
-    if (!id) return;
+    if (!id) {
+      setError("No meeting selected.");
+      return;
+    }
     ipc.meetingGet(id).then(setDetail).catch((e) => setError(String(e)));
   }, [id]);
 
@@ -403,7 +406,7 @@ export default function PostMeeting() {
       if (e.payload.meeting_id === id) load();
     });
     return () => {
-      unlisten.then((f) => f());
+      unlisten.then((f) => f()).catch(() => {});
     };
   }, [id, load]);
 

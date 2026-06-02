@@ -119,7 +119,7 @@ function AppRoutes() {
       }
     });
     return () => {
-      unlisten.then((f) => f());
+      unlisten.then((f) => f()).catch(() => {});
     };
   }, []);
 

@@ -88,7 +88,28 @@ pub fn capture_loop(tx: mpsc::Sender<(AudioSource, Vec<f32>, u32)>, stop: Arc<At
                     }
                     let f32s: Vec<f32> = data
                         .iter()
-                        .map(|&s| s as f32 / i16::MAX as f32)
+                        .map(|&s| s as f32 / 32_768.0)
+                        .collect();
+                    let mono = to_mono(&f32s, channels);
+                    let _ = tx2.try_send((AudioSource::Mic, mono, sample_rate));
+                },
+                |e| eprintln!("[mic] stream error: {e}"),
+                None,
+            )
+        }
+        // PipeWire on Linux commonly reports s32le (I32) — handle it explicitly
+        cpal::SampleFormat::I32 => {
+            let tx2 = tx.clone();
+            let stop2 = stop.clone();
+            device.build_input_stream(
+                &config.into(),
+                move |data: &[i32], _| {
+                    if stop2.load(Ordering::Relaxed) {
+                        return;
+                    }
+                    let f32s: Vec<f32> = data
+                        .iter()
+                        .map(|&s| s as f32 / i32::MAX as f32)
                         .collect();
                     let mono = to_mono(&f32s, channels);
                     let _ = tx2.try_send((AudioSource::Mic, mono, sample_rate));

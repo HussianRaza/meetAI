@@ -62,8 +62,12 @@ pub async fn get(pool: &SqlitePool) -> Result<Settings> {
             "kb_folder" => s.kb_folder = value,
             "nudge_enabled" => s.nudge_enabled = value == "true",
             "ai_suggestions_enabled" => s.ai_suggestions_enabled = value == "true",
-            "nudge_interval_secs" => s.nudge_interval_secs = value.parse().unwrap_or(5),
-            "nudge_threshold" => s.nudge_threshold = value.parse().unwrap_or(0.65),
+            "nudge_interval_secs" => {
+                s.nudge_interval_secs = value.parse().unwrap_or(5).clamp(1, 3600)
+            }
+            "nudge_threshold" => {
+                s.nudge_threshold = value.parse::<f32>().unwrap_or(0.65).clamp(0.0, 1.0)
+            }
             "whisper_model" => s.whisper_model = value,
             "screen_share_protection" => s.screen_share_protection = value == "true",
             "auto_start" => s.auto_start = value == "true",

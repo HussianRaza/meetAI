@@ -110,8 +110,8 @@ export default function Overlay() {
     });
 
     return () => {
-      unSeg.then((f) => f());
-      unNudge.then((f) => f());
+      unSeg.then((f) => f()).catch(() => {});
+      unNudge.then((f) => f()).catch(() => {});
     };
   }, []);
 

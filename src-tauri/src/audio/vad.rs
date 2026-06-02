@@ -14,8 +14,9 @@ pub struct EnergyVad {
     sample_rate: u32,
     threshold_on: f32,         // RMS to start speech (0.015)
     threshold_off: f32,        // RMS to end speech — lower for hysteresis (0.008)
-    redemption_samples: usize, // silence window before segment ends (~1.5 s)
+    redemption_samples: usize, // silence window before segment ends (~0.6 s)
     min_speech_samples: usize, // minimum speech length to emit (~250 ms)
+    max_speech_samples: usize, // force-flush long speech after this many samples (~8 s)
 
     in_speech: bool,
     speech_buffer: Vec<f32>,
@@ -33,8 +34,9 @@ impl EnergyVad {
             sample_rate,
             threshold_on: 0.015,
             threshold_off: 0.008,
-            redemption_samples: (sample_rate as f32 * 1.5) as usize,
+            redemption_samples: (sample_rate as f32 * 0.6) as usize,
             min_speech_samples: (sample_rate as f32 * 0.25) as usize,
+            max_speech_samples: (sample_rate as f32 * 8.0) as usize,
             in_speech: false,
             speech_buffer: Vec::new(),
             silent_samples: 0,
@@ -94,8 +96,11 @@ impl EnergyVad {
                 } else {
                     self.silent_samples = 0;
                 }
-                if self.silent_samples >= self.redemption_samples {
-                    // Speech ended
+                // Force-flush if speech segment has grown too long (prevents
+                // unbounded delay during continuous uninterrupted speech)
+                let force_flush = self.speech_buffer.len() >= self.max_speech_samples;
+                if self.silent_samples >= self.redemption_samples || force_flush {
+                    // Speech ended (or force-flushed)
                     if self.speech_buffer.len() >= self.min_speech_samples {
                         completed.push(SpeechSegment {
                             samples: std::mem::take(&mut self.speech_buffer),
@@ -105,7 +110,13 @@ impl EnergyVad {
                     } else {
                         self.speech_buffer.clear();
                     }
-                    self.in_speech = false;
+                    // On force-flush, stay in_speech so the next chunk continues
+                    if !force_flush {
+                        self.in_speech = false;
+                    } else {
+                        // Reset for the next segment, keeping in_speech = true
+                        self.speech_start_sample = chunk_end_abs;
+                    }
                     self.silent_samples = 0;
                 }
             }

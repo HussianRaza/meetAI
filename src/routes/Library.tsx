@@ -123,16 +123,18 @@ export default function Library() {
   const [meetings, setMeetings] = useState<MeetingRow[]>([]);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const loadMeetings = (q: string) => {
     setLoading(true);
+    setError(null);
     const req = q.trim()
       ? ipc.meetingSearch(q)
       : ipc.meetingsList();
     req
       .then(setMeetings)
-      .catch(console.error)
+      .catch((e) => setError(String(e)))
       .finally(() => setLoading(false));
   };
 
@@ -185,6 +187,17 @@ export default function Library() {
               style={{ color: "var(--muted)", fontFamily: "var(--font-mono)" }}
             >
               Loading…
+            </div>
+          ) : error ? (
+            <div
+              className="text-sm text-center mt-10 flex flex-col items-center gap-3"
+              style={{ color: "var(--muted)", fontFamily: "var(--font-mono)" }}
+            >
+              <div style={{ color: "var(--red)" }}>Couldn't load meetings.</div>
+              <div className="text-xs max-w-md break-words">{error}</div>
+              <button className="btn btn-sm btn-outline" onClick={() => loadMeetings(query)}>
+                Retry
+              </button>
             </div>
           ) : meetings.length === 0 ? (
             <div

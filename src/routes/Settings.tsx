@@ -40,7 +40,7 @@ export default function Settings() {
         }
       }
     );
-    return () => { unlisten.then((f) => f()); };
+    return () => { unlisten.then((f) => f()).catch(() => {}); };
   }, []);
 
   if (!loaded || !settings) {

@@ -13,7 +13,7 @@ pub fn new_handle() -> EmbedModel {
 /// Runs in spawn_blocking — safe to call from async context.
 pub async fn ensure_init(model: &EmbedModel, cache_dir: &Path) -> Result<()> {
     {
-        let lock = model.lock().unwrap();
+        let lock = model.lock().unwrap_or_else(|e| e.into_inner());
         if lock.is_some() {
             return Ok(()); // Already initialised
         }
@@ -24,7 +24,7 @@ pub async fn ensure_init(model: &EmbedModel, cache_dir: &Path) -> Result<()> {
         let te = TextEmbedding::try_new(
             InitOptions::new(EmbeddingModel::BGESmallENV15).with_cache_dir(dir),
         )?;
-        let mut lock = model_clone.lock().unwrap();
+        let mut lock = model_clone.lock().unwrap_or_else(|e| e.into_inner());
         *lock = Some(te);
         Ok(())
     })
@@ -36,7 +36,7 @@ pub async fn ensure_init(model: &EmbedModel, cache_dir: &Path) -> Result<()> {
 pub async fn embed(model: &EmbedModel, texts: Vec<String>) -> Result<Vec<Vec<f32>>> {
     let model_clone = Arc::clone(model);
     tokio::task::spawn_blocking(move || {
-        let lock = model_clone.lock().unwrap();
+        let lock = model_clone.lock().unwrap_or_else(|e| e.into_inner());
         match lock.as_ref() {
             Some(m) => m.embed(texts, Some(32)).map_err(anyhow::Error::from),
             None => Err(anyhow::anyhow!("Embed model not initialized")),

@@ -157,10 +157,12 @@ fn launch_engine(
         let mic_stop = stop.clone();
         std::thread::spawn(move || audio::mic::capture_loop(mic_tx, mic_stop));
 
-        // Start system audio capture thread (no-op if no monitor found)
+        // Start system audio capture thread (emits `system-audio-status` with the
+        // backend used, or ok:false if no loopback/monitor source is available)
         let sys_tx = audio_tx.clone();
         let sys_stop = stop.clone();
-        std::thread::spawn(move || audio::system::capture_loop(sys_tx, sys_stop));
+        let sys_app = app.clone();
+        std::thread::spawn(move || audio::system::capture_loop(sys_tx, sys_stop, sys_app));
 
         // Drop the original sender so channel closes when both threads exit
         drop(audio_tx);

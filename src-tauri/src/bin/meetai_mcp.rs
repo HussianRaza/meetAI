@@ -362,11 +362,33 @@ fn parse_db_path() -> PathBuf {
             return PathBuf::from(p);
         }
     }
-    // Fallback: compute from XDG standard (Linux/macOS)
+    // Fallback: the platform data dir, matching Tauri's app_data_dir().
+    default_data_dir()
+        .join("com.hussain.meetai")
+        .join("meetai.db")
+}
+
+/// Platform data directory, matching Tauri's `app_data_dir()`:
+/// Windows `%APPDATA%`, macOS `~/Library/Application Support`, Linux `$XDG_DATA_HOME`/`~/.local/share`.
+fn default_data_dir() -> PathBuf {
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(appdata) = std::env::var("APPDATA") {
+            return PathBuf::from(appdata);
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(home) = std::env::var("HOME") {
+            return PathBuf::from(home)
+                .join("Library")
+                .join("Application Support");
+        }
+    }
     let xdg = std::env::var("XDG_DATA_HOME").unwrap_or_else(|_| {
         format!("{}/.local/share", std::env::var("HOME").unwrap_or_default())
     });
-    PathBuf::from(xdg).join("com.hussain.meetai").join("meetai.db")
+    PathBuf::from(xdg)
 }
 
 async fn open_db(path: &PathBuf) -> Result<DB> {

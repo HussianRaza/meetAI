@@ -82,7 +82,7 @@ function SetupPanel() {
       }
     });
     return () => {
-      unlisten.then((f) => f());
+      unlisten.then((f) => f()).catch(() => {});
     };
   }, []);
 
@@ -255,8 +255,9 @@ function RecordingPanel() {
   const timer = useTimer(startedAt);
   const bottomRef = useRef<HTMLDivElement>(null);
   const [stopping, setStopping] = useState(false);
+  const [sysAudioWarn, setSysAudioWarn] = useState<string | null>(null);
 
-  // Subscribe to transcript-segment and nudge-update events
+  // Subscribe to transcript-segment, nudge-update, and system-audio-status events
   useEffect(() => {
     const { addSegment, addNudgeCard } = useSessionStore.getState();
 
@@ -268,9 +269,17 @@ function RecordingPanel() {
       addNudgeCard(e.payload);
     });
 
+    const unlistenSysAudio = listen<{ ok: boolean; backend: string; detail: string }>(
+      "system-audio-status",
+      (e) => {
+        setSysAudioWarn(e.payload.ok ? null : e.payload.detail);
+      }
+    );
+
     return () => {
-      unlistenTranscript.then((f) => f());
-      unlistenNudge.then((f) => f());
+      unlistenTranscript.then((f) => f()).catch(() => {});
+      unlistenNudge.then((f) => f()).catch(() => {});
+      unlistenSysAudio.then((f) => f()).catch(() => {});
     };
   }, []);
 
@@ -335,6 +344,21 @@ function RecordingPanel() {
             </button>
           </div>
         </header>
+
+        {/* System-audio warning (only the mic is being captured) */}
+        {sysAudioWarn && (
+          <div
+            className="px-6 py-2 text-xs border-b border-[var(--border)] flex items-center gap-2"
+            style={{
+              background: "var(--surface-subtle)",
+              color: "var(--amber)",
+              fontFamily: "var(--font-mono)",
+            }}
+          >
+            <span>⚠</span>
+            <span>{sysAudioWarn}</span>
+          </div>
+        )}
 
         {/* Body: transcript + nudge placeholder */}
         <div className="flex flex-1 min-h-0">
