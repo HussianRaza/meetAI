@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MeetAI — Project Presentation</title>
+
+  <!-- reveal.js core + theme (CDN) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reset.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+
+  <style>
+    :root {
+      --paper:   #f4f1ea;
+      --surface: #faf8f3;
+      --ink:     #1c1b19;
+      --muted:   #6f6a61;
+      --border:  #d9d3c7;
+      --amber:   #c8821e;
+      --green:   #4a7c59;
+      --red:     #b4452f;
+      --blue:    #3a5a8c;
+      --serif: Georgia, 'Times New Roman', serif;
+      --mono: 'SFMono-Regular', ui-monospace, 'JetBrains Mono', Menlo, monospace;
+    }
+    .reveal { font-family: var(--serif); font-size: 30px; color: var(--ink); }
+    .reveal .slides { text-align: left; }
+    .reveal section { background: var(--paper); }
+    .reveal h1, .reveal h2, .reveal h3 { font-family: var(--serif); color: var(--ink); font-weight: 600; letter-spacing: -0.01em; text-transform: none; }
+    .reveal h1 { font-size: 2.0em; }
+    .reveal h2 { font-size: 1.35em; margin-bottom: 0.4em; }
+    .reveal h3 { font-size: 1.0em; color: var(--muted); }
+    .reveal p, .reveal li { line-height: 1.45; }
+    .reveal ul { display: block; }
+    .reveal em { color: var(--amber); font-style: italic; }
+    .reveal strong { color: var(--ink); }
+    .reveal .muted { color: var(--muted); }
+    .reveal .mono { font-family: var(--mono); font-size: 0.7em; color: var(--muted); text-transform: uppercase; letter-spacing: 0.15em; }
+    .reveal a { color: var(--blue); }
+
+    /* kicker / chips */
+    .kicker { font-family: var(--mono); font-size: 0.55em; letter-spacing: 0.2em; text-transform: uppercase; color: var(--amber); margin-bottom: 0.6em; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .chip { font-family: var(--mono); font-size: 0.5em; border: 1px solid var(--border); background: var(--surface); color: var(--muted); padding: 4px 10px; border-radius: 999px; }
+
+    /* two-column */
+    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+    .card .mono { display:block; margin-bottom: 6px; }
+
+    /* tables */
+    .reveal table { font-size: 0.62em; border-collapse: collapse; width: 100%; }
+    .reveal table th { color: var(--muted); font-family: var(--mono); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.82em; border-bottom: 2px solid var(--border); text-align: left; padding: 6px 10px; }
+    .reveal table td { border-bottom: 1px solid var(--border); padding: 6px 10px; vertical-align: top; }
+
+    /* mermaid sizing — fit diagrams to the slide */
+    .mermaid { background: transparent; text-align: center; }
+    .mermaid svg { max-height: 470px; width: auto !important; height: auto !important; }
+    .diagram-slide h2 { margin-bottom: 0.2em; }
+    .caption { font-family: var(--mono); font-size: 0.5em; color: var(--muted); margin-top: 8px; text-align: center; }
+
+    .reveal .slide-number { font-family: var(--mono); color: var(--muted); background: transparent; }
+    .footer { position: absolute; bottom: 12px; left: 24px; font-family: var(--mono); font-size: 12px; color: var(--muted); letter-spacing: 0.1em; }
+    .big-num { font-family: var(--mono); color: var(--amber); font-size: 0.8em; }
+  </style>
+</head>
+<body>
+<div class="reveal">
+  <div class="slides">
+
+    <!-- 1. TITLE -->
+    <section data-background-color="#f4f1ea">
+      <div class="kicker">Final Year Design Project</div>
+      <h1>MeetAI</h1>
+      <h3 style="margin-top:0.2em;">A privacy-first, on-device AI meeting assistant</h3>
+      <p class="muted" style="margin-top:1.2em; font-size:0.7em;">
+        Records · transcribes live · assists in real time · summarizes — all on your own machine.
+      </p>
+      <div class="chips">
+        <span class="chip">Tauri v2</span><span class="chip">Rust + Tokio</span>
+        <span class="chip">React + TS</span><span class="chip">SQLite</span>
+        <span class="chip">whisper.cpp</span><span class="chip">Local embeddings</span>
+        <span class="chip">Groq / Ollama</span>
+      </div>
+    </section>
+
+    <!-- 2. PROBLEM -->
+    <section>
+      <div class="kicker">The problem</div>
+      <h2>Today's meeting tools fall short</h2>
+      <div class="cols">
+        <div class="card"><span class="mono">1 · Privacy</span>They upload your audio &amp; transcripts to the cloud — unacceptable for confidential meetings.</div>
+        <div class="card"><span class="mono">2 · Passive</span>They summarize <em>after</em> the fact, but never help you <em>during</em> the conversation.</div>
+      </div>
+      <div class="cols" style="margin-top:20px;">
+        <div class="card"><span class="mono">3 · Lock-in</span>Your meeting history lives in someone else's database.</div>
+        <div class="card" style="border-color:var(--amber);"><span class="mono" style="color:var(--amber)">MeetAI's answer</span>On-device · real-time assistance · local data you own.</div>
+      </div>
+    </section>
+
+    <!-- 3. WHAT IT DOES -->
+    <section>
+      <div class="kicker">Capabilities</div>
+      <h2>What MeetAI does</h2>
+      <ul>
+        <li><strong>Records two channels</strong> — your mic <span class="muted">("you")</span> + system audio <span class="muted">("speaker")</span>, so it captures both sides.</li>
+        <li><strong>Transcribes live</strong> with a local Whisper model — no audio leaves the device.</li>
+        <li><strong>Nudges you</strong> — searches your personal notes as you talk, surfacing the relevant snippet (+ optional AI talking point).</li>
+        <li><strong>Summarizes</strong> — overview, decisions, action items, topics.</li>
+        <li><strong>Search &amp; Chat</strong> across your entire meeting history.</li>
+      </ul>
+    </section>
+
+    <!-- 4. STACK -->
+    <section>
+      <div class="kicker">Technology</div>
+      <h2>Built for local-first &amp; cross-platform</h2>
+      <table>
+        <tr><th>Layer</th><th>Technology</th></tr>
+        <tr><td>Desktop runtime</td><td>Tauri v2 — Rust core + system WebView</td></tr>
+        <tr><td>Backend</td><td>Rust, async with Tokio</td></tr>
+        <tr><td>Frontend</td><td>React 19 + TypeScript, Vite, Tailwind, Zustand</td></tr>
+        <tr><td>Storage</td><td>SQLite (WAL) via sqlx + FTS5</td></tr>
+        <tr><td>Audio</td><td>cpal (mic) · WASAPI loopback (Win) / parec (Linux)</td></tr>
+        <tr><td>Speech-to-text</td><td>whisper-rs (whisper.cpp)</td></tr>
+        <tr><td>Embeddings</td><td>fastembed — BGE-small-en, 384-dim, local</td></tr>
+        <tr><td>LLM</td><td>Groq or local Ollama (OpenAI-compatible)</td></tr>
+      </table>
+      <p class="muted" style="font-size:0.6em; margin-top:14px;">The only data that leaves the device is text sent to the LLM — and that can be a fully-local Ollama.</p>
+    </section>
+
+    <!-- 5. ARCHITECTURE (diagram) -->
+    <section class="diagram-slide">
+      <div class="kicker">Architecture</div>
+      <h2>Thin UI, powerful Rust core</h2>
+      <pre class="mermaid">
+flowchart TB
+    subgraph UI["Frontend — React + TS (WebView)"]
+        IPCJS["ipc wrappers"]
+        OVERLAY["Overlay window"]
+    end
+    subgraph CORE["Rust core (Tauri)"]
+        CMDS["#tauri::command handlers"]
+        AUDIO["Audio + VAD"]
+        STT["Whisper"]
+        NUDGE["Nudge engine"]
+        JOBS["Job queue"]
+        KB["KB embed/search"]
+    end
+    DB[("SQLite")]
+    MODELS[("Local models")]
+    LLMAPI["Groq / Ollama"]
+    MCP["meetai-mcp"]
+    IPCJS -- "invoke()" --> CMDS
+    CMDS -- "events" --> IPCJS
+    CMDS --> AUDIO --> STT --> DB
+    CMDS --> NUDGE --> KB --> DB
+    NUDGE --> LLMAPI
+    CMDS --> JOBS --> LLMAPI
+    JOBS --> DB
+    STT --> MODELS
+    KB --> MODELS
+    OVERLAY -. "same events" .-> CMDS
+    MCP -- "read-only" --> DB
+      </pre>
+      <div class="caption">UI ↔ Rust through only two channels: invoke() commands and emitted events.</div>
+    </section>
+
+    <!-- 6. LIVE PIPELINE (diagram) -->
+    <section class="diagram-slide">
+      <div class="kicker">The technical centrepiece</div>
+      <h2>Live recording pipeline</h2>
+      <pre class="mermaid">
+flowchart LR
+    MIC["Mic thread&lt;br/&gt;(cpal)"] --> CH(("mpsc"))
+    SYS["System thread&lt;br/&gt;(WASAPI / parec)"] --> CH
+    CH --> PIPE["Engine task"]
+    PIPE --> RS["resample 16kHz"]
+    RS --> WAV["WAV writer"]
+    RS --> VAD["VAD per source"]
+    VAD --> WSP["Whisper&lt;br/&gt;(blocking thread)"]
+    WSP --> EMIT["emit transcript"]
+    WSP --> DBW["INSERT segment"]
+    EMIT --> FE["Live UI"]
+      </pre>
+      <div class="caption">Two capture threads → one channel → resample → tee to WAV + per-source VAD → Whisper off the async runtime.</div>
+    </section>
+
+    <!-- 7. NUDGE (diagram) -->
+    <section class="diagram-slide">
+      <div class="kicker">What makes it active</div>
+      <h2>Real-time KB nudges</h2>
+      <pre class="mermaid">
+flowchart LR
+    LOOP["every interval&lt;br/&gt;(stop-checked)"] --> Q["last 40 words"]
+    Q --> SEARCH["KB cosine search"]
+    SEARCH --> FILTER{"≥ threshold &amp;&lt;br/&gt;not duplicate?"}
+    FILTER -- no --> LOOP
+    FILTER -- yes --> AI{"AI on?"}
+    AI -- yes --> LLM["LLM talking point"]
+    AI -- no --> CARD["NudgeCard"]
+    LLM --> CARD
+    CARD --> EMIT["emit nudge-update"]
+    EMIT --> UI["Main + Overlay"]
+      </pre>
+      <div class="caption">Local semantic search over your notes, score threshold + Jaccard de-dup, optional one-line LLM suggestion.</div>
+    </section>
+
+    <!-- 8. POST-MEETING (diagram) -->
+    <section class="diagram-slide">
+      <div class="kicker">After you stop</div>
+      <h2>Post-meeting job queue</h2>
+      <pre class="mermaid">
+flowchart LR
+    STOP["meeting_stop"] --> Q(("job queue"))
+    Q --> RUN["sequential worker"]
+    RUN --> E["Embed:&lt;br/&gt;chunk + embed → meeting_chunks"]
+    RUN --> S["Summarize:&lt;br/&gt;LLM → JSON → summaries + actions"]
+    S --> DONE["mark 'done'"]
+    S --> OBS{"Obsidian vault?"}
+    OBS -- yes --> EXPORT["write markdown note"]
+    RUN --> PROG["emit job-progress"]
+    PROG --> FE["PostMeeting refreshes"]
+      </pre>
+      <div class="caption">One worker, sequential; each job tracked in a jobs table; failures reported, not fatal.</div>
+    </section>
+
+    <!-- 9. DATA MODEL (diagram) -->
+    <section class="diagram-slide">
+      <div class="kicker">Your data, in one file</div>
+      <h2>Local SQLite schema</h2>
+      <pre class="mermaid">
+erDiagram
+    meetings ||--o{ transcript_segments : "has"
+    meetings ||--o| summaries : "has"
+    meetings ||--o{ action_items : "has"
+    meetings ||--o{ meeting_chunks : "embeds"
+    meetings ||--o{ jobs : "tracks"
+    kb_files ||--o{ kb_chunks : "embeds"
+      </pre>
+      <div class="caption">Everything — meetings, transcripts, summaries, embeddings, KB index — in one DB the user owns.</div>
+    </section>
+
+    <!-- 10. CHALLENGE: AUDIO -->
+    <section>
+      <div class="kicker">Hardest engineering problem</div>
+      <h2>Cross-platform system audio</h2>
+      <div class="cols">
+        <div class="card"><span class="mono">Linux</span>PulseAudio / PipeWire <strong>monitor source</strong> (cpal or <code>parec</code>).</div>
+        <div class="card"><span class="mono">Windows</span>No loopback device — use native <strong>WASAPI loopback</strong>: open the <em>output</em> device in capture-with-loopback mode.</div>
+      </div>
+      <ul style="margin-top:18px; font-size:0.78em;">
+        <li><strong>Compile-time platform split</strong> — each OS builds only its own backend.</li>
+        <li><strong>No more silent failure</strong> — emits a status event; UI warns if only the mic is captured.</li>
+        <li><strong>Validated</strong> the Windows API in isolation against the Windows target — caught a real signature bug before shipping.</li>
+      </ul>
+    </section>
+
+    <!-- 11. ROBUSTNESS -->
+    <section>
+      <div class="kicker">Quality &amp; reliability</div>
+      <h2>Hardened for real use</h2>
+      <ul>
+        <li><strong>Atomic model downloads</strong> — an interrupted download can't corrupt state.</li>
+        <li><strong>Poison-safe locking</strong> — one thread's failure can't crash the app.</li>
+        <li><strong>Calendar-correct dates</strong> &amp; <strong>input clamping</strong>.</li>
+        <li><strong>UI error + retry states</strong> instead of infinite spinners.</li>
+        <li>Backend &amp; frontend compile clean; <strong>documented end-to-end</strong>.</li>
+      </ul>
+    </section>
+
+    <!-- 12. DEMO -->
+    <section data-background-color="#1c1b19">
+      <div class="kicker" style="color:var(--amber)">Live demo</div>
+      <h2 style="color:#faf8f3;">Let's see it run</h2>
+      <ol style="color:#d9d3c7; font-size:0.8em;">
+        <li>Library → existing meetings</li>
+        <li>Start a meeting → live transcript (You vs Speaker) + a nudge card</li>
+        <li>Floating overlay (Ctrl+Shift+O)</li>
+        <li>Stop → job badges go running → done</li>
+        <li>Summary, action items, export to markdown</li>
+        <li>Chat → a cited answer across meetings</li>
+      </ol>
+    </section>
+
+    <!-- 13. CONCLUSION -->
+    <section>
+      <div class="kicker">Conclusion</div>
+      <h2>Private. Active. Yours.</h2>
+      <p style="font-size:0.8em;">MeetAI is an on-device meeting assistant that helps you <em>during</em> the conversation and keeps your data on your machine.</p>
+      <h3 style="margin-top:1em;">Future work</h3>
+      <div class="chips">
+        <span class="chip">Speaker diarization</span>
+        <span class="chip">Parakeet high-accuracy STT</span>
+        <span class="chip">ANN vector search (sqlite-vec)</span>
+      </div>
+      <p class="muted" style="margin-top:1.4em; font-size:0.7em;">Thank you — questions welcome.</p>
+    </section>
+
+  </div>
+</div>
+
+<!-- reveal.js + mermaid (CDN) -->
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+
+  // Theme mermaid to match the deck
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: 'base',
+    themeVariables: {
+      fontFamily: 'Georgia, serif',
+      primaryColor: '#faf8f3',
+      primaryBorderColor: '#c8821e',
+      primaryTextColor: '#1c1b19',
+      lineColor: '#6f6a61',
+      secondaryColor: '#f4f1ea',
+      tertiaryColor: '#f4f1ea'
+    }
+  });
+
+  const deck = new window.Reveal({
+    hash: true,
+    slideNumber: 'c/t',
+    transition: 'fade',
+    width: 1280,
+    height: 720,
+    margin: 0.06,
+    pdfMaxPagesPerSlide: 1,
+    plugins: [ window.RevealNotes ],
+  });
+
+  // Render each diagram OFF-DOM with mermaid.render() and inject the finished SVG.
+  // reveal.js scales slides with CSS transform, which corrupts mermaid's live text
+  // measurement (clipped labels). Rendering off-DOM measures at scale 1, then the
+  // baked SVG just scales uniformly inside the slide.
+  async function renderAllMermaid() {
+    const blocks = [...document.querySelectorAll('pre.mermaid')];
+    for (let i = 0; i < blocks.length; i++) {
+      const code = blocks[i].textContent.trim();
+      try {
+        const { svg } = await mermaid.render('mmd-svg-' + i, code);
+        blocks[i].innerHTML = svg;
+        blocks[i].classList.add('mm-done');
+      } catch (e) {
+        console.error('mermaid render error on block ' + i, e);
+      }
+    }
+  }
+
+  deck.initialize().then(renderAllMermaid);
+</script>
+</body>
+</html>
