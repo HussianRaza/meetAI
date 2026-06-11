@@ -265,10 +265,12 @@ async fn chat_query(
         });
     }
 
-    let system_msg = "You are a meeting assistant. Answer the user's question using ONLY \
-                      the provided meeting transcript excerpts. \
-                      Cite the meeting name and timestamp when you reference a quote. \
-                      Be concise and factual.";
+    let system_msg = "You are an AI meeting assistant. Answer the user's question using the provided \
+                      meeting transcript context. Prioritize information from the transcript, and \
+                      cite the meeting name and timestamp when you reference a quote. \
+                      If the context does not contain the answer, you can use your general knowledge \
+                      to provide a helpful answer, but clearly state that the information was not in the meeting transcript. \
+                      Be helpful, conversational, and clear.";
     let user_msg = format!(
         "Meeting transcripts:\n{context}\n\nQuestion: {question}"
     );
@@ -390,6 +392,7 @@ async fn meeting_start(
         state.data_dir.clone(),
         app.clone(),
         nudge_cfg,
+        state.job_tx.clone(),
     )
     .await
     .map_err(|e| e.to_string())?;
@@ -421,21 +424,7 @@ async fn meeting_stop(
         .await
         .map_err(|e| e.to_string())?;
 
-    // Enqueue post-meeting pipeline
-    let _ = state
-        .job_tx
-        .send(meeting::JobRequest {
-            meeting_id: meeting_id.clone(),
-            kind: meeting::JobKind::Embed,
-        })
-        .await;
-    let _ = state
-        .job_tx
-        .send(meeting::JobRequest {
-            meeting_id: meeting_id.clone(),
-            kind: meeting::JobKind::Summarize,
-        })
-        .await;
+
 
     // Remove content protection after recording
     if let Some(w) = app.get_webview_window("main") {

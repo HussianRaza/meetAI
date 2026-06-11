@@ -47,6 +47,7 @@ pub async fn start_session(
     data_dir: PathBuf,
     app: tauri::AppHandle,
     nudge_settings: NudgeSettings,
+    job_tx: tokio::sync::mpsc::Sender<crate::meeting::JobRequest>,
 ) -> Result<ActiveSession> {
     let meeting_id = uuid::Uuid::new_v4().to_string();
     let now_ms = now_millis();
@@ -79,6 +80,7 @@ pub async fn start_session(
         whisper_model,
         data_dir,
         app,
+        job_tx,
     );
 
     Ok(ActiveSession { meeting_id, stop, engine, nudge })
@@ -155,6 +157,7 @@ fn launch_engine(
     whisper_model: stt::WhisperModel,
     data_dir: PathBuf,
     app: tauri::AppHandle,
+    job_tx: tokio::sync::mpsc::Sender<crate::meeting::JobRequest>,
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         // Channel: mic/sys threads → pipeline task (large buffer to survive brief spikes)
@@ -351,7 +354,18 @@ fn launch_engine(
         // Await the transcription processor task to finish processing everything
         let _ = transcriber_handle.await;
 
-        eprintln!("[session] engine exited for {meeting_id}");
+        // Enqueue post-meeting jobs AFTER transcription is 100% complete
+        let _ = job_tx.send(crate::meeting::JobRequest {
+            meeting_id: meeting_id.clone(),
+            kind: crate::meeting::JobKind::Embed,
+        }).await;
+
+        let _ = job_tx.send(crate::meeting::JobRequest {
+            meeting_id: meeting_id.clone(),
+            kind: crate::meeting::JobKind::Summarize,
+        }).await;
+
+        eprintln!("[session] engine exited and post-meeting jobs enqueued for {meeting_id}");
     })
 }
 
