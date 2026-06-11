@@ -254,6 +254,10 @@ fn launch_engine(
         let mut mic_vad = EnergyVad::new(16000);
         let mut sys_vad = EnergyVad::new(16000);
 
+        let start_time = std::time::Instant::now();
+        let mut mic_samples_fed = 0usize;
+        let mut sys_samples_fed = 0usize;
+
         // Process loop
         loop {
             let stopped = stop.load(Ordering::Relaxed);
@@ -279,18 +283,41 @@ fn launch_engine(
                     // Feed WAV writer
                     let _ = wav_tx.try_send(resampled.clone());
 
-                    // VAD
-                    let vad = match source {
-                        AudioSource::Mic => &mut mic_vad,
-                        AudioSource::System => &mut sys_vad,
-                    };
-                    let segments = vad.process(&resampled);
-                    dispatch_segments(
-                        segments,
-                        &source,
-                        &transcribe_tx,
-                    )
-                    .await;
+                    let elapsed_secs = start_time.elapsed().as_secs_f64();
+                    let expected_samples = (elapsed_secs * 16000.0) as usize;
+
+                    match source {
+                        AudioSource::Mic => {
+                            let current_len = resampled.len();
+                            if expected_samples > mic_samples_fed + current_len {
+                                let gap = expected_samples - mic_samples_fed - current_len;
+                                if gap >= 160 {
+                                    let silence = vec![0.0f32; gap];
+                                    let segments = mic_vad.process(&silence);
+                                    dispatch_segments(segments, &source, &transcribe_tx).await;
+                                    mic_samples_fed += gap;
+                                }
+                            }
+                            let segments = mic_vad.process(&resampled);
+                            dispatch_segments(segments, &source, &transcribe_tx).await;
+                            mic_samples_fed += current_len;
+                        }
+                        AudioSource::System => {
+                            let current_len = resampled.len();
+                            if expected_samples > sys_samples_fed + current_len {
+                                let gap = expected_samples - sys_samples_fed - current_len;
+                                if gap >= 160 {
+                                    let silence = vec![0.0f32; gap];
+                                    let segments = sys_vad.process(&silence);
+                                    dispatch_segments(segments, &source, &transcribe_tx).await;
+                                    sys_samples_fed += gap;
+                                }
+                            }
+                            let segments = sys_vad.process(&resampled);
+                            dispatch_segments(segments, &source, &transcribe_tx).await;
+                            sys_samples_fed += current_len;
+                        }
+                    }
                 }
                 Some(None) => {
                     // Channel closed (both capture threads exited)
