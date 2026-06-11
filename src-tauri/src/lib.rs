@@ -670,40 +670,8 @@ pub fn run() {
                 println!("[setup] AppState managed successfully.");
             });
 
-            // Create overlay window (hidden; shown during recording via shortcut or meeting_start)
-            println!("[setup] Creating overlay window...");
-            let overlay_url = if cfg!(debug_assertions) {
-                tauri::WebviewUrl::External(
-                    "http://localhost:1420/overlay.html"
-                        .parse()
-                        .expect("invalid overlay URL"),
-                )
-            } else {
-                tauri::WebviewUrl::App("overlay.html".into())
-            };
-
-            tauri::WebviewWindowBuilder::new(app, "overlay", overlay_url)
-                .title("MeetAI Overlay")
-                .decorations(false)
-                .transparent(true)
-                .always_on_top(true)
-                .skip_taskbar(true)
-                .inner_size(380.0, 220.0)
-                .position(1540.0, 860.0)
-                .visible(false)
-                .build()
-                .expect("failed to create overlay window");
-            println!("[setup] Overlay window created.");
-
-            // Register Ctrl+Shift+O global shortcut (best-effort; may fail on Wayland)
-            {
-                use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut};
-                let shortcut =
-                    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyO);
-                if let Err(e) = app.handle().global_shortcut().register(shortcut) {
-                    eprintln!("Warning: could not register global shortcut: {e}");
-                }
-            }
+            // Overlay window and shortcut registration disabled for demo
+            println!("[setup] Overlay window creation disabled for demo.");
             println!("[setup] Setup completed successfully.");
 
             Ok(())
