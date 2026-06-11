@@ -185,8 +185,8 @@ pub async fn build_chat_context(
             let chunk_emb = crate::kb::embed::bytes_to_embedding(&blob);
             let score = cosine(q_emb, &chunk_emb);
             
-            // Receptive threshold (lowered to 0.15 for better demo recall)
-            if score >= 0.15 {
+            // Receptive threshold (lowered to 0.10 for maximum demo recall)
+            if score >= 0.10 {
                 scored.push(ScoredChunk {
                     meeting_id: row.get("meeting_id"),
                     title: row.get("title"),
