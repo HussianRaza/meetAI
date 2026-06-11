@@ -139,6 +139,15 @@ pub async fn recover_interrupted(pool: &SqlitePool) {
 
 // ── Engine ────────────────────────────────────────────────────────────────────
 
+// ── Engine ────────────────────────────────────────────────────────────────────
+
+struct TranscribeRequest {
+    samples: Vec<f32>,
+    source: AudioSource,
+    start_ms: u64,
+    end_ms: u64,
+}
+
 fn launch_engine(
     meeting_id: String,
     stop: Arc<AtomicBool>,
@@ -190,6 +199,57 @@ fn launch_engine(
             }
         });
 
+        // Channel: pipeline task → sequential transcriber task
+        let (transcribe_tx, mut transcribe_rx) = mpsc::channel::<TranscribeRequest>(512);
+
+        // Spawn sequential transcription processor task
+        let pool_clone = pool.clone();
+        let whisper_clone = whisper_model.clone();
+        let app_clone = app.clone();
+        let meeting_id_clone = meeting_id.clone();
+
+        let transcriber_handle = tokio::spawn(async move {
+            while let Some(req) = transcribe_rx.recv().await {
+                let source_label = match req.source {
+                    AudioSource::Mic => "you",
+                    AudioSource::System => "speaker",
+                }
+                .to_string();
+
+                match stt::transcribe(&whisper_clone, req.samples).await {
+                    Ok(text) if !text.is_empty() => {
+                        let event = TranscriptSegmentEvent {
+                            meeting_id: meeting_id_clone.clone(),
+                            source: source_label.clone(),
+                            text: text.clone(),
+                            start_ms: req.start_ms,
+                            end_ms: req.end_ms,
+                            is_final: true,
+                        };
+                        let _ = app_clone.emit("transcript-segment", &event);
+
+                        let created_at = now_millis();
+                        let _ = sqlx::query(
+                            "INSERT INTO transcript_segments \
+                             (meeting_id, source, text, start_ms, end_ms, is_final, created_at) \
+                             VALUES (?, ?, ?, ?, ?, 1, ?)",
+                        )
+                        .bind(&meeting_id_clone)
+                        .bind(&source_label)
+                        .bind(&text)
+                        .bind(req.start_ms as i64)
+                        .bind(req.end_ms as i64)
+                        .bind(created_at)
+                        .execute(&pool_clone)
+                        .await;
+                    }
+                    Ok(_) => {} // empty segment
+                    Err(e) => eprintln!("[whisper] transcription error: {e}"),
+                }
+            }
+            eprintln!("[session] transcription queue finished for {meeting_id_clone}");
+        });
+
         // Per-source VAD state (both always at 16 kHz after resampling)
         let mut mic_vad = EnergyVad::new(16000);
         let mut sys_vad = EnergyVad::new(16000);
@@ -228,10 +288,7 @@ fn launch_engine(
                     dispatch_segments(
                         segments,
                         &source,
-                        &meeting_id,
-                        &whisper_model,
-                        &pool,
-                        &app,
+                        &transcribe_tx,
                     )
                     .await;
                 }
@@ -254,12 +311,19 @@ fn launch_engine(
             (&mut sys_vad, AudioSource::System),
         ] {
             if let Some(seg) = vad.flush() {
-                dispatch_one(seg, &source, &meeting_id, &whisper_model, &pool, &app).await;
+                dispatch_one(seg, &source, &transcribe_tx).await;
             }
         }
 
         // Drop WAV sender → WAV writer thread finalises the file
         drop(wav_tx);
+
+        // Drop transcribe_tx so the receiver channel closes once all requests are sent
+        drop(transcribe_tx);
+
+        // Await the transcription processor task to finish processing everything
+        let _ = transcriber_handle.await;
+
         eprintln!("[session] engine exited for {meeting_id}");
     })
 }
@@ -269,68 +333,26 @@ fn launch_engine(
 async fn dispatch_segments(
     segments: Vec<audio::vad::SpeechSegment>,
     source: &AudioSource,
-    meeting_id: &str,
-    model: &stt::WhisperModel,
-    pool: &SqlitePool,
-    app: &tauri::AppHandle,
+    transcribe_tx: &mpsc::Sender<TranscribeRequest>,
 ) {
     for seg in segments {
-        dispatch_one(seg, source, meeting_id, model, pool, app).await;
+        dispatch_one(seg, source, transcribe_tx).await;
     }
 }
 
 async fn dispatch_one(
     seg: audio::vad::SpeechSegment,
     source: &AudioSource,
-    meeting_id: &str,
-    model: &stt::WhisperModel,
-    pool: &SqlitePool,
-    app: &tauri::AppHandle,
+    transcribe_tx: &mpsc::Sender<TranscribeRequest>,
 ) {
-    let source_label = match source {
-        AudioSource::Mic => "you",
-        AudioSource::System => "speaker",
-    }
-    .to_string();
-    let mid = meeting_id.to_string();
-    let model = model.clone();
-    let pool = pool.clone();
-    let app = app.clone();
-    let start_ms = seg.start_ms;
-    let end_ms = seg.end_ms;
-
-    tokio::spawn(async move {
-        match stt::transcribe(&model, seg.samples).await {
-            Ok(text) if !text.is_empty() => {
-                let event = TranscriptSegmentEvent {
-                    meeting_id: mid.clone(),
-                    source: source_label.clone(),
-                    text: text.clone(),
-                    start_ms,
-                    end_ms,
-                    is_final: true,
-                };
-                let _ = app.emit("transcript-segment", &event);
-
-                let created_at = now_millis();
-                let _ = sqlx::query(
-                    "INSERT INTO transcript_segments \
-                     (meeting_id, source, text, start_ms, end_ms, is_final, created_at) \
-                     VALUES (?, ?, ?, ?, ?, 1, ?)",
-                )
-                .bind(&mid)
-                .bind(&source_label)
-                .bind(&text)
-                .bind(start_ms as i64)
-                .bind(end_ms as i64)
-                .bind(created_at)
-                .execute(&pool)
-                .await;
-            }
-            Ok(_) => {} // empty — filtered hallucination or silence
-            Err(e) => eprintln!("[whisper] transcription error: {e}"),
-        }
-    });
+    let _ = transcribe_tx
+        .send(TranscribeRequest {
+            samples: seg.samples,
+            source: source.clone(),
+            start_ms: seg.start_ms,
+            end_ms: seg.end_ms,
+        })
+        .await;
 }
 
 fn now_millis() -> i64 {

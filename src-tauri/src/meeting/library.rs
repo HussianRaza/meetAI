@@ -1,6 +1,6 @@
 use anyhow::Result;
 use serde::Serialize;
-use sqlx::SqlitePool;
+use sqlx::{Row, SqlitePool};
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -133,12 +133,128 @@ pub async fn search_meetings(pool: &SqlitePool, query: &str) -> Result<Vec<Meeti
 /// Returns (context_string, source_meetings).
 pub async fn build_chat_context(
     pool: &SqlitePool,
+    model: &crate::kb::embed::EmbedModel,
     question: &str,
 ) -> Result<(String, Vec<SourceMeeting>)> {
     if question.trim().is_empty() {
         return Ok((String::new(), vec![]));
     }
 
+    // 1. Check if meeting_chunks table has any rows with embedding
+    let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM meeting_chunks WHERE embedding IS NOT NULL")
+        .fetch_one(pool)
+        .await
+        .unwrap_or((0,));
+
+    if count.0 > 0 {
+        // Embed the query
+        let q_vecs = match crate::kb::embed::embed(model, vec![question.to_string()]).await {
+            Ok(vecs) => vecs,
+            Err(e) => {
+                eprintln!("[chat] embed query error: {e}");
+                return fallback_like_search(pool, question).await;
+            }
+        };
+        let q_emb = &q_vecs[0];
+
+        // Load all meeting chunks
+        let rows = sqlx::query(
+            "SELECT c.id, c.meeting_id, m.title, c.text, c.start_ms, m.started_at, c.embedding \
+             FROM meeting_chunks c \
+             JOIN meetings m ON m.id = c.meeting_id \
+             WHERE c.embedding IS NOT NULL"
+        )
+        .fetch_all(pool)
+        .await?;
+
+        struct ScoredChunk {
+            meeting_id: String,
+            title: String,
+            text: String,
+            start_ms: Option<i64>,
+            started_at: i64,
+            score: f32,
+        }
+
+        let mut scored = Vec::new();
+        for row in rows {
+            let blob: Vec<u8> = row.get("embedding");
+            if blob.is_empty() {
+                continue;
+            }
+            let chunk_emb = crate::kb::embed::bytes_to_embedding(&blob);
+            let score = cosine(q_emb, &chunk_emb);
+            
+            // Receptive threshold
+            if score >= 0.25 {
+                scored.push(ScoredChunk {
+                    meeting_id: row.get("meeting_id"),
+                    title: row.get("title"),
+                    text: row.get("text"),
+                    start_ms: row.get("start_ms"),
+                    started_at: row.get("started_at"),
+                    score,
+                });
+            }
+        }
+
+        scored.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap());
+        scored.truncate(15); // Top 15 chunks
+
+        if !scored.is_empty() {
+            // Sort by meeting and start_ms for chronological layout
+            scored.sort_by(|a, b| {
+                let m_cmp = a.meeting_id.cmp(&b.meeting_id);
+                if m_cmp == std::cmp::Ordering::Equal {
+                    let a_ms = a.start_ms.unwrap_or(0);
+                    let b_ms = b.start_ms.unwrap_or(0);
+                    a_ms.cmp(&b_ms)
+                } else {
+                    m_cmp
+                }
+            });
+
+            let mut context_parts = Vec::new();
+            let mut seen_meetings = Vec::new();
+            let mut current_meeting_id = String::new();
+
+            for chunk in scored {
+                if chunk.meeting_id != current_meeting_id {
+                    let date = format_ts(chunk.started_at);
+                    context_parts.push(format!("\n[Meeting: {} — {}]", chunk.title, date));
+                    current_meeting_id = chunk.meeting_id.clone();
+
+                    if !seen_meetings.iter().any(|m: &SourceMeeting| m.id == chunk.meeting_id) {
+                        seen_meetings.push(SourceMeeting {
+                            id: chunk.meeting_id.clone(),
+                            title: chunk.title.clone(),
+                            started_at: chunk.started_at,
+                        });
+                    }
+                }
+                
+                let ts_fmt = if let Some(ms) = chunk.start_ms {
+                    let s = ms / 1000;
+                    format!("{}:{:02}", s / 60, s % 60)
+                } else {
+                    "--:--".to_string()
+                };
+
+                context_parts.push(format!("[{ts_fmt}] {}", chunk.text));
+            }
+
+            return Ok((context_parts.join("\n"), seen_meetings));
+        }
+    }
+
+    // Fallback if no embeddings are available
+    fallback_like_search(pool, question).await
+}
+
+async fn fallback_like_search(
+    pool: &SqlitePool,
+    question: &str,
+) -> Result<(String, Vec<SourceMeeting>)> {
     let pattern = format!("%{}%", question.trim());
 
     // Find relevant segments — search title + transcript text
@@ -162,7 +278,7 @@ pub async fn build_chat_context(
 
     // Build context string, de-duplicate source meetings
     let mut context_parts: Vec<String> = Vec::new();
-    let mut seen_meetings: Vec<(String, String, i64)> = Vec::new(); // (id, title, started_at)
+    let mut seen_meetings: Vec<SourceMeeting> = Vec::new();
     let mut current_meeting_id = String::new();
 
     for (meeting_id, title, source, text, start_ms, started_at) in &rows {
@@ -171,8 +287,12 @@ pub async fn build_chat_context(
             context_parts.push(format!("\n[Meeting: {title} — {date}]"));
             current_meeting_id = meeting_id.clone();
 
-            if !seen_meetings.iter().any(|(id, _, _)| id == meeting_id) {
-                seen_meetings.push((meeting_id.clone(), title.clone(), *started_at));
+            if !seen_meetings.iter().any(|m| m.id == *meeting_id) {
+                seen_meetings.push(SourceMeeting {
+                    id: meeting_id.clone(),
+                    title: title.clone(),
+                    started_at: *started_at,
+                });
             }
         }
         let speaker = if source == "you" { "You" } else { "Speaker" };
@@ -182,12 +302,18 @@ pub async fn build_chat_context(
     }
 
     let context = context_parts.join("\n");
-    let sources = seen_meetings
-        .into_iter()
-        .map(|(id, title, started_at)| SourceMeeting { id, title, started_at })
-        .collect();
+    Ok((context, seen_meetings))
+}
 
-    Ok((context, sources))
+fn cosine(a: &[f32], b: &[f32]) -> f32 {
+    let dot: f32 = a.iter().zip(b).map(|(x, y)| x * y).sum();
+    let na: f32 = a.iter().map(|x| x * x).sum::<f32>().sqrt();
+    let nb: f32 = b.iter().map(|x| x * x).sum::<f32>().sqrt();
+    if na == 0.0 || nb == 0.0 {
+        0.0
+    } else {
+        dot / (na * nb)
+    }
 }
 
 // ── Post-meeting detail ───────────────────────────────────────────────────────

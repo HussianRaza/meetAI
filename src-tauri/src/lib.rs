@@ -239,7 +239,6 @@ async fn meeting_search(
         .await
         .map_err(|e| e.to_string())
 }
-
 #[tauri::command]
 async fn chat_query(
     question: String,
@@ -249,7 +248,11 @@ async fn chat_query(
         .await
         .map_err(|e| e.to_string())?;
 
-    let (context, sources) = meeting::library::build_chat_context(&state.pool, &question)
+    let model_dir = state.data_dir.join("models");
+    kb::embed::ensure_init(&state.embed_model, &model_dir)
+        .await
+        .map_err(|e| e.to_string())?;
+    let (context, sources) = meeting::library::build_chat_context(&state.pool, &state.embed_model, &question)
         .await
         .map_err(|e| e.to_string())?;
 
@@ -562,9 +565,13 @@ pub fn run() {
         )
         .setup(|app| {
             let handle = app.handle().clone();
+            println!("[setup] Entering setup hook...");
             tauri::async_runtime::block_on(async move {
+                println!("[setup] block_on started...");
                 let pool = db::init(&handle).await.expect("db init failed");
+                println!("[setup] DB initialized.");
                 let data_dir = handle.path().app_data_dir().expect("no app data dir");
+                println!("[setup] Data dir resolved: {:?}", data_dir);
 
                 // Initialise file logger (writes WARN+ to logs/meetai.log)
                 {
@@ -581,9 +588,11 @@ pub fn run() {
                     }
                     LOG_PATH.set(log_path).ok();
                 }
+                println!("[setup] File logger initialized.");
 
                 // Recover meetings stuck in 'recording' from a crash
                 meeting::session::recover_interrupted(&pool).await;
+                println!("[session] recover_interrupted completed.");
 
                 // Start job queue task
                 let embed_model = kb::embed::new_handle();
@@ -598,30 +607,71 @@ pub fn run() {
                         meeting::jobs::run_queue(job_rx, pool2, embed2, data2, app2).await;
                     });
                 }
+                println!("[setup] Job queue task started.");
+
+                let cfg = settings::get(&pool).await.unwrap_or_default();
+                println!("[setup] Config settings read: kb_folder={}", cfg.kb_folder);
 
                 // Start auto-detect if the user had it enabled previously
-                let auto_detect_handle = {
-                    let cfg = settings::get(&pool).await.unwrap_or_default();
-                    if cfg.auto_start {
-                        Some(audio::autodetect::start(handle.clone()))
-                    } else {
-                        None
+                let auto_detect_handle = if cfg.auto_start {
+                    println!("[setup] Auto-start is enabled, starting autodetect...");
+                    Some(audio::autodetect::start(handle.clone()))
+                } else {
+                    println!("[setup] Auto-start is disabled.");
+                    None
+                };
+
+                // Start KB watcher if a folder is configured
+                let watcher_task = if !cfg.kb_folder.trim().is_empty() {
+                    let pool_clone = pool.clone();
+                    let embed_clone = embed_model.clone();
+                    let handle_clone = handle.clone();
+                    let folder_clone = cfg.kb_folder.clone();
+                    
+                    println!("[setup] Starting KB watcher for: {}", folder_clone);
+                    match kb::watcher::start(folder_clone.clone(), pool_clone, embed_clone, handle_clone).await {
+                        Ok(h) => {
+                            println!("[setup] KB watcher started successfully.");
+                            // Run the index_folder operation in the background so app startup remains instant
+                            let pool_clone2 = pool.clone();
+                            let embed_clone2 = embed_model.clone();
+                            let handle_clone2 = handle.clone();
+                            tokio::spawn(async move {
+                                println!("[watcher background] Starting background indexing...");
+                                let model_dir = handle_clone2.path().app_data_dir().unwrap_or_default().join("models");
+                                let _ = kb::embed::ensure_init(&embed_clone2, &model_dir).await;
+                                if let Err(e) = kb::index::index_folder(&folder_clone, &pool_clone2, &embed_clone2, &handle_clone2).await {
+                                    eprintln!("[watcher] startup index folder error: {:?}", e);
+                                }
+                                println!("[watcher background] Background indexing finished.");
+                            });
+                            Some(h)
+                        }
+                        Err(e) => {
+                            eprintln!("[watcher] failed to start watcher at startup: {:?}", e);
+                            None
+                        }
                     }
+                } else {
+                    println!("[setup] No KB folder configured.");
+                    None
                 };
 
                 handle.manage(AppState {
                     pool,
                     data_dir,
                     embed_model,
-                    watcher_task: tokio::sync::Mutex::new(None),
+                    watcher_task: tokio::sync::Mutex::new(watcher_task),
                     whisper_model: stt::new_handle(),
                     active_session: tokio::sync::Mutex::new(None),
                     job_tx,
                     auto_detect: tokio::sync::Mutex::new(auto_detect_handle),
                 });
+                println!("[setup] AppState managed successfully.");
             });
 
             // Create overlay window (hidden; shown during recording via shortcut or meeting_start)
+            println!("[setup] Creating overlay window...");
             let overlay_url = if cfg!(debug_assertions) {
                 tauri::WebviewUrl::External(
                     "http://localhost:1420/overlay.html"
@@ -643,6 +693,7 @@ pub fn run() {
                 .visible(false)
                 .build()
                 .expect("failed to create overlay window");
+            println!("[setup] Overlay window created.");
 
             // Register Ctrl+Shift+O global shortcut (best-effort; may fail on Wayland)
             {
@@ -653,6 +704,7 @@ pub fn run() {
                     eprintln!("Warning: could not register global shortcut: {e}");
                 }
             }
+            println!("[setup] Setup completed successfully.");
 
             Ok(())
         })
