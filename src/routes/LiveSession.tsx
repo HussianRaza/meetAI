@@ -291,9 +291,13 @@ function RecordingPanel() {
   const handleStop = async () => {
     setStopping(true);
     try {
-      await ipc.meetingStop();
+      const meetingId = await ipc.meetingStop();
       stopRecording();
-      navigate("/settings");
+      if (meetingId) {
+        navigate(`/meeting/${meetingId}`);
+      } else {
+        navigate("/library");
+      }
     } catch (e) {
       console.error("stop error", e);
       setStopping(false);

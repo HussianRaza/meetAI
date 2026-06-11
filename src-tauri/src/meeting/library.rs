@@ -185,8 +185,8 @@ pub async fn build_chat_context(
             let chunk_emb = crate::kb::embed::bytes_to_embedding(&blob);
             let score = cosine(q_emb, &chunk_emb);
             
-            // Receptive threshold
-            if score >= 0.25 {
+            // Receptive threshold (lowered to 0.15 for better demo recall)
+            if score >= 0.15 {
                 scored.push(ScoredChunk {
                     meeting_id: row.get("meeting_id"),
                     title: row.get("title"),
@@ -245,6 +245,44 @@ pub async fn build_chat_context(
 
             return Ok((context_parts.join("\n"), seen_meetings));
         }
+
+        // Smart fallback: If no chunks matched the similarity search, load chunks from the most recent meeting
+        let recent_meeting_id: Option<(String, String, i64)> = sqlx::query_as(
+            "SELECT id, title, started_at FROM meetings WHERE status != 'recording' ORDER BY started_at DESC LIMIT 1"
+        )
+        .fetch_optional(pool)
+        .await
+        .unwrap_or(None);
+
+        if let Some((m_id, m_title, m_started_at)) = recent_meeting_id {
+            let recent_chunks: Vec<(String, Option<i64>)> = sqlx::query_as(
+                "SELECT text, start_ms FROM meeting_chunks WHERE meeting_id=? ORDER BY chunk_index LIMIT 15"
+            )
+            .bind(&m_id)
+            .fetch_all(pool)
+            .await
+            .unwrap_or_default();
+
+            if !recent_chunks.is_empty() {
+                let date = format_ts(m_started_at);
+                let mut context_parts = vec![format!("\n[Meeting: {} — {}]", m_title, date)];
+                for (text, start_ms) in recent_chunks {
+                    let ts_fmt = if let Some(ms) = start_ms {
+                        let s = ms / 1000;
+                        format!("{}:{:02}", s / 60, s % 60)
+                    } else {
+                        "--:--".to_string()
+                    };
+                    context_parts.push(format!("[{ts_fmt}] {text}"));
+                }
+                let seen_meetings = vec![SourceMeeting {
+                    id: m_id,
+                    title: m_title,
+                    started_at: m_started_at,
+                }];
+                return Ok((context_parts.join("\n"), seen_meetings));
+            }
+        }
     }
 
     // Fallback if no embeddings are available
@@ -273,6 +311,39 @@ async fn fallback_like_search(
     .await?;
 
     if rows.is_empty() {
+        // Fallback: load the transcript segments from the most recent completed/processed meeting
+        let recent: Option<(String, String, i64)> = sqlx::query_as(
+            "SELECT id, title, started_at FROM meetings WHERE status != 'recording' ORDER BY started_at DESC LIMIT 1"
+        )
+        .fetch_optional(pool)
+        .await
+        .unwrap_or(None);
+
+        if let Some((m_id, m_title, m_started_at)) = recent {
+            let segs: Vec<(String, String, i64)> = sqlx::query_as(
+                "SELECT source, text, start_ms FROM transcript_segments WHERE meeting_id=? ORDER BY start_ms LIMIT 50"
+            )
+            .bind(&m_id)
+            .fetch_all(pool)
+            .await
+            .unwrap_or_default();
+
+            if !segs.is_empty() {
+                let date = format_ts(m_started_at);
+                let mut context_parts = vec![format!("\n[Meeting: {} — {}]", m_title, date)];
+                for (source, text, start_ms) in segs {
+                    let speaker = if source == "you" { "You" } else { "Speaker" };
+                    let s = start_ms / 1000;
+                    context_parts.push(format!("[{}:{:02}] {speaker}: {text}", s / 60, s % 60));
+                }
+                let seen_meetings = vec![SourceMeeting {
+                    id: m_id,
+                    title: m_title,
+                    started_at: m_started_at,
+                }];
+                return Ok((context_parts.join("\n"), seen_meetings));
+            }
+        }
         return Ok((String::new(), vec![]));
     }
 

@@ -37,14 +37,43 @@ pub fn list_devices() -> Vec<DeviceInfo> {
     devices
 }
 
+fn find_suitable_mic(host: &cpal::Host) -> Option<cpal::Device> {
+    let default_device = host.default_input_device();
+    
+    if let Some(ref d) = default_device {
+        if let Ok(name) = d.name() {
+            let lower = name.to_lowercase();
+            // If default device is a stereo mix loopback or monitor, search for a physical mic
+            if !lower.contains("stereo mix") && !lower.contains("wave out") && !lower.contains("what u hear") {
+                return Some(d.clone());
+            }
+        }
+    }
+    
+    // Search for a device containing "mic" or "microphone"
+    if let Ok(devices) = host.input_devices() {
+        for d in devices {
+            if let Ok(name) = d.name() {
+                let lower = name.to_lowercase();
+                if lower.contains("mic") || lower.contains("microphone") {
+                    eprintln!("[mic] auto-selected mic device: {}", name);
+                    return Some(d);
+                }
+            }
+        }
+    }
+    
+    default_device
+}
+
 /// Run on a dedicated std::thread. Blocks until `stop` is set.
 pub fn capture_loop(tx: mpsc::Sender<(AudioSource, Vec<f32>, u32)>, stop: Arc<AtomicBool>) {
     let host = cpal::default_host();
 
-    let device = match host.default_input_device() {
+    let device = match find_suitable_mic(&host) {
         Some(d) => d,
         None => {
-            eprintln!("[mic] no default input device");
+            eprintln!("[mic] no default input device found");
             return;
         }
     };
